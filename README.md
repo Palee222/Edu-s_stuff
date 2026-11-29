@@ -1,8 +1,8 @@
 **Todo:**  
-- real time image upload, animation and change display
-- finding a way to put videos (i.e., very long gifs)
 - even connect it to other software, like touchdesigner
-  - control with hands 
+  - control with hands
+- apparently you can add music too to the mask
+  - make like an animation sequence to match the music you play and it just changes with that
 
 # mask-go
 
@@ -22,8 +22,7 @@ mask.InitAndConnect(true)
 mask.SetText("Hello world")
 ```
 
-How to run it (my own notes):
-- go run .
+go run .
 
 | Command | What it does |
 |---|---|
