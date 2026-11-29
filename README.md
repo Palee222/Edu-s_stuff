@@ -147,7 +147,6 @@ For GIF animation:
 This behavior is implemented in `mask/animation.go`.
 
 
-***If you need to install go:***
+**If you need to install go:**
 
     https://go.dev/dl/
-  
