@@ -22,7 +22,9 @@ mask.InitAndConnect(true)
 mask.SetText("Hello world")
 ```
 
-go run .
+To start up and make it connect to mask
+      
+    go run .
 
 | Command | What it does |
 |---|---|
