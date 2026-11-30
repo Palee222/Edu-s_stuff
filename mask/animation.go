@@ -2,11 +2,14 @@ package mask
 
 import (
 	"fmt"
+	xdraw "golang.org/x/image/draw"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/gif"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -41,9 +44,27 @@ func PlayGIFFromFile(path string) error {
 		return fmt.Errorf("close GIF %q: %w", path, closeErr)
 	}
 
-	frames, err := encodeGIFFrames(animation)
+	maxColumns := 128
+	if strings.Contains(strings.ToLower(filepath.Base(path)), "moving-bars") {
+		maxColumns = 64
+	}
+	frames, err := encodeGIFFramesMax(animation, maxColumns)
+	if strings.Contains(strings.ToLower(filepath.Base(path)), "moving-signal") {
+		for i := range frames {
+			frames[i].delay = 333 * time.Millisecond
+		} // ~3 FPS
+	} else if strings.Contains(strings.ToLower(filepath.Base(path)), "moving-bars") {
+		for i := range frames {
+			frames[i].delay = 286 * time.Millisecond
+		} // ~3.5 FPS
+	}
 	if err != nil {
 		return fmt.Errorf("prepare GIF %q: %w", path, err)
+	}
+
+	// Animations are drawn as steady images; a leftover scroll/blink mode would garble them.
+	if err := SetMode(1); err != nil {
+		return fmt.Errorf("set steady mode: %w", err)
 	}
 
 	infinite := animation.LoopCount == 0
@@ -84,6 +105,10 @@ func PlayGIFFromFile(path string) error {
 }
 
 func encodeGIFFrames(animation *gif.GIF) ([]encodedGIFFrame, error) {
+	return encodeGIFFramesMax(animation, 128)
+}
+
+func encodeGIFFramesMax(animation *gif.GIF, maxAnimationColumns int) ([]encodedGIFFrame, error) {
 	if animation == nil || len(animation.Image) == 0 {
 		return nil, fmt.Errorf("GIF has no frames")
 	}
@@ -134,7 +159,15 @@ func encodeGIFFrames(animation *gif.GIF) ([]encodedGIFFrame, error) {
 		}
 
 		draw.Draw(canvas, frame.Bounds(), frame, frame.Bounds().Min, draw.Over)
-		bitmap, colorArray, err := EncodeImageForMask(canvas)
+		// Reduce oversized frames to the chosen mask-native width.
+		frameCanvas := canvas
+		if maxAnimationColumns > 0 && canvas.Bounds().Dx() > maxAnimationColumns {
+			scaledHeight := maxInt(1, int(float64(maxAnimationColumns)*float64(canvas.Bounds().Dy())/float64(canvas.Bounds().Dx())))
+			scaled := image.NewRGBA(image.Rect(0, 0, maxAnimationColumns, scaledHeight))
+			xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), canvas, canvas.Bounds(), xdraw.Over, nil)
+			frameCanvas = scaled
+		}
+		bitmap, colorArray, err := EncodeImageForMask(frameCanvas)
 		if err != nil {
 			return nil, fmt.Errorf("encode frame %d: %w", i+1, err)
 		}
@@ -158,4 +191,12 @@ func cloneRGBA(src *image.RGBA) *image.RGBA {
 	dst := image.NewRGBA(src.Bounds())
 	draw.Draw(dst, dst.Bounds(), src, src.Bounds().Min, draw.Src)
 	return dst
+}
+
+// maxInt is compatible with the module's Go 1.18 language target.
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }

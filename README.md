@@ -1,8 +1,7 @@
 **Todo:**  
-- connect it to other software, like touchdesigner
-  - control with hands -> that is a possible functionality of the mask, I have checked on the producer's website.
-- apparently you can add music too to the mask
-  - make like an animation sequence to match the music you play and it just changes with that
+- even connect it to other software, like touchdesigner
+  - control with hands
+- use with more complex photos or gifs
 
 # mask-go
 
@@ -150,3 +149,14 @@ This behavior is implemented in `mask/animation.go`.
 **If you need to install go:**
 
     https://go.dev/dl/
+
+### Animation sizing and text upload
+
+GIF playback caps `moving-bars` animations at 64 columns and `moving-signal` at 128 columns when the filename includes those identifiers; other animations default to 128 columns. The frame height is proportionally scaled and the mask display remains 16 pixels high after image encoding.
+
+Text rendering uses the bundled Noto Sans font (embedded at build time), avoiding runtime font-discovery failures and diagnostic PNG files being written into the working directory. Text uploads report errors and time out if the mask does not confirm completion.
+
+## Crash hardening (v4)
+- Bluetooth initialization converts panics to returned errors and times out scanning for a mask.
+- Checks for missing services and malformed Bluetooth notification payloads.
+- CLI commands requiring arguments now report missing arguments instead of indexing an empty slice.

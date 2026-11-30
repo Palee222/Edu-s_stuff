@@ -62,7 +62,10 @@ func doDemoControlLoop() {
 		log.Info("Input cmd please:")
 		reader := bufio.NewReader(os.Stdin)
 		cmd, _ := reader.ReadString('\n')
-		cmdSplit := strings.Split(strings.Trim(cmd, "\n"), " ")
+		cmdSplit := strings.Fields(strings.TrimSpace(cmd))
+		if len(cmdSplit) == 0 {
+			continue
+		}
 
 		switch cmdSplit[0] {
 		case "connect":
@@ -79,42 +82,83 @@ func doDemoControlLoop() {
 			}
 
 		case "mode":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			val, err := strconv.ParseUint(cmdSplit[1], 10, 8)
 			must("ParseInt", err)
 
 			mask.SetMode(byte(val))
 
 		case "light":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			val, err := strconv.ParseUint(cmdSplit[1], 10, 8)
 			must("ParseInt", err)
 
 			mask.SetLight(byte(val))
 
 		case "image":
-			val, err := strconv.ParseUint(cmdSplit[1], 10, 8)
-			must("ParseInt", err)
-
-			mask.SetImage(byte(val))
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument: image <number> or image <path>")
+				continue
+			}
+			// Numeric arguments select an image already stored on the mask;
+			// non-numeric arguments are treated as a local image file path.
+			val, parseErr := strconv.ParseUint(cmdSplit[1], 10, 8)
+			if parseErr == nil && len(cmdSplit) == 2 {
+				if err := mask.SetImage(byte(val)); err != nil {
+					log.Errorf("Select mask image: %v", err)
+				}
+				continue
+			}
+			path, err := commandPath(cmd)
+			if err != nil {
+				log.Errorf("Upload image: %v", err)
+				continue
+			}
+			if err := mask.SetImageFromFile(path); err != nil {
+				log.Errorf("Upload image: %v", err)
+			}
 
 		case "diy":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			val, err := strconv.ParseUint(cmdSplit[1], 10, 8)
 			must("ParseInt", err)
 
 			mask.SetDIYImage(byte(val))
 
 		case "speed":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			val, err := strconv.ParseUint(cmdSplit[1], 10, 8)
 			must("ParseInt", err)
 
 			mask.SetTextSpeed(byte(val))
 
 		case "color":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			val, err := strconv.ParseUint(cmdSplit[1], 10, 8)
 			must("ParseInt", err)
 
 			mask.SetTextColorMode(1, byte(val))
 
 		case "fg":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			c, err := colorx.ParseHexColor(cmdSplit[1])
 			if err == nil {
 				mask.SetTextFrontColor(1, c.R, c.G, c.B)
@@ -123,6 +167,10 @@ func doDemoControlLoop() {
 			}
 
 		case "bg":
+			if len(cmdSplit) < 2 {
+				log.Warn("command requires an argument")
+				continue
+			}
 			c, err := colorx.ParseHexColor(cmdSplit[1])
 			must("ParseHexColor", err)
 

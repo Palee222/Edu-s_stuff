@@ -39,7 +39,12 @@ var log logrus.Logger
 // BLE must be enabled
 // Blocking until a mask is found
 // MoreLogging is showing debug output
-func InitAndConnect(MoreLogging bool) error {
+func InitAndConnect(MoreLogging bool) (retErr error) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			retErr = fmt.Errorf("Bluetooth initialization panic: %v", recovered)
+		}
+	}()
 	log = *logrus.New()
 	if MoreLogging {
 		log.SetLevel(logrus.InfoLevel)
@@ -74,6 +79,9 @@ func InitAndConnect(MoreLogging bool) error {
 		}
 
 		log.Info("connected to ", result.Address.String())
+	case <-time.After(30 * time.Second):
+		adapter.StopScan()
+		return fmt.Errorf("timed out scanning for MASK device")
 	}
 
 	// get services
@@ -85,6 +93,9 @@ func InitAndConnect(MoreLogging bool) error {
 
 	srvcs, err := btDevice.DiscoverServices([]bluetooth.UUID{maskUUID})
 	must("discover services", err)
+	if len(srvcs) == 0 {
+		return fmt.Errorf("mask service was not found on connected device")
+	}
 	maskService := srvcs[0]
 	log.Info("mask svcs", maskService.String())
 
@@ -310,17 +321,40 @@ func SetTextBackgroundColor(enable byte, r byte, g byte, b byte) error {
 
 // Comfort function that generates an image/bitmap from an string and starts the upload to the mask
 // Text Color=White
-func SetText(text string) error {
+func SetText(text string) (retErr error) {
+	if !IsConnected() {
+		return fmt.Errorf("not connected")
+	}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			retErr = fmt.Errorf("render text %q: %v", text, recovered)
+		}
+	}()
 	pixelMap := GetTextImage(text)
+	if len(pixelMap) == 0 {
+		return fmt.Errorf("render text %q produced an empty bitmap", text)
+	}
 	bitmap, err := EncodeBitmapForMask(pixelMap)
 	if err != nil {
-		return err
+		return fmt.Errorf("encode text: %w", err)
 	}
 
 	colorArray := EncodeColorArrayForMask(len(pixelMap))
 	log.Infof("For text %s: bitmap len %d, color array len %d", text, len(bitmap), len(colorArray))
 
-	return InitUpload(bitmap, colorArray)
+	done := make(chan error, 1)
+	if err := initUpload(bitmap, colorArray, done); err != nil {
+		return fmt.Errorf("start text upload: %w", err)
+	}
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("text upload: %w", err)
+		}
+	case <-time.After(30 * time.Second):
+		return fmt.Errorf("timed out waiting for text upload confirmation")
+	}
+	return SetMode(1)
 }
 
 // InitUpload starts the bitmap upload process
@@ -379,9 +413,23 @@ func initUpload(bitmap []byte, colorArray []byte, done chan error) error {
 }
 
 func maskUploadCallback(encBuffer []byte) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			log.Errorf("recovered from malformed mask notification: %v", recovered)
+			finishUpload(fmt.Errorf("malformed Bluetooth notification: %v", recovered))
+		}
+	}()
+	if len(encBuffer) == 0 || len(encBuffer)%16 != 0 {
+		log.Warnf("ignoring malformed notification length %d", len(encBuffer))
+		return
+	}
 	buf := DecryptAes128Ecb(encBuffer)
+	if len(buf) == 0 || int(buf[0]) > len(buf)-1 {
+		log.Warn("ignoring malformed notification payload")
+		return
+	}
 	strLen := buf[0]
-	resp := string(buf[1 : strLen+1])
+	resp := string(buf[1 : int(strLen)+1])
 
 	log.Infof("Callback data: %v, hex: %s, parsed resp %s", buf, hex.EncodeToString(buf), resp)
 

@@ -1,205 +1,119 @@
 package mask
 
 import (
+	"embed"
 	"encoding/binary"
+	"fmt"
 	"image"
 	"image/color"
-	"image/png"
-	"io/ioutil"
-	"os"
 
-	"golang.org/x/image/math/fixed"
-
-	"github.com/flopp/go-findfont"
 	"github.com/golang/freetype"
 	"github.com/golang/freetype/truetype"
+	"golang.org/x/image/math/fixed"
 )
 
-// GetTextImage generates a bitmap out of a text using the font NotoSans
-func GetTextImage(text string) [][]byte {
-	fontPath, err := findfont.Find("NotoSans-Regular.ttf")
-	if err != nil {
-		panic(err)
-	}
+//go:embed NotoSans-Regular.ttf
+var textFont embed.FS
 
-	// load the font with the freetype library
-	fontData, err := ioutil.ReadFile(fontPath)
+// GetTextImage renders text into a 16-pixel-high column bitmap. It returns nil on failure.
+func GetTextImage(text string) [][]byte {
+	fontData, err := textFont.ReadFile("NotoSans-Regular.ttf")
 	if err != nil {
-		panic(err)
+		log.Errorf("read embedded font: %v", err)
+		return nil
 	}
 	font, err := truetype.Parse(fontData)
 	if err != nil {
-		panic(err)
+		log.Errorf("parse embedded font: %v", err)
+		return nil
 	}
-
-	//img setup
-	size := 14.0
 	c := freetype.NewContext()
 	c.SetDPI(72)
 	c.SetFont(font)
-	c.SetFontSize(size)
-
-	//setup canvas
-	textWidth, _ := getWidthOfString(c, text)
-	log.Infof("width: x %s, y %s", textWidth.X, textWidth.Y)
-	rect := image.Rect(0, 0, textWidth.X.Ceil(), 16)
-	img := image.NewGray(rect)
-
-	//draw real string
-	colImg := image.White
-
-	c.SetClip(img.Bounds())
-	c.SetDst(img)
-	c.SetSrc(colImg)
-
-	pt := freetype.Pt(0, 12)
-	endPt, err := c.DrawString(text, pt)
+	c.SetFontSize(14)
+	c.SetClip(image.Rectangle{})
+	measured, err := c.DrawString(text, fixed.Point26_6{})
 	if err != nil {
-		log.Error(err)
+		log.Errorf("measure text: %v", err)
 		return nil
 	}
-
-	log.Info("text pixel len", endPt.X.Ceil())
-	out, _ := os.Create("test.png")
-	png.Encode(out, img)
-	out.Close()
-
-	grayImg := image.NewRGBA(img.Rect)
-	binaryMap, _ := getPixels(img, grayImg)
-	log.Tracef("gray pixels %v", binaryMap)
-
-	//test write
-	out, _ = os.Create("gray.png")
-	png.Encode(out, grayImg)
-	out.Close()
-
-	return binaryMap
+	width := measured.X.Ceil()
+	if width < 1 {
+		width = 1
+	}
+	img := image.NewGray(image.Rect(0, 0, width, 16))
+	c.SetClip(img.Bounds())
+	c.SetDst(img)
+	c.SetSrc(image.White)
+	_, err = c.DrawString(text, freetype.Pt(0, 12))
+	if err != nil {
+		log.Errorf("draw text: %v", err)
+		return nil
+	}
+	pixelMap, err := getPixels(img, image.NewRGBA(img.Bounds()))
+	if err != nil {
+		log.Errorf("convert text pixels: %v", err)
+		return nil
+	}
+	return pixelMap
 }
 
-// Get the bi-dimensional pixel array
+// getPixels converts the grayscale image to a binary pixel map.
 func getPixels(img image.Image, grayImg *image.RGBA) ([][]byte, error) {
 	bounds := img.Bounds()
-	width, height := bounds.Max.X, 16
-
-	var pixels [][]byte
+	width, height := bounds.Dx(), 16
+	pixels := make([][]byte, width)
 	for x := 0; x < width; x++ {
-		var column []byte
+		column := make([]byte, height)
 		for y := 0; y < height; y++ {
-			log.Trace(img.At(x, y).RGBA())
-			r, g, b, _ := img.At(x, y).RGBA()
+			r, g, b, _ := img.At(bounds.Min.X+x, bounds.Min.Y+y).RGBA()
 			gry := 0.299*float64(r) + 0.587*float64(g) + 0.114*float64(b)
-			var binaryVal byte
-			//range up to 65k, this filters out the noise a bit and then set the pixel to 1
 			if gry > 25000 {
-				binaryVal = 1
-			}
-
-			//also have a test img
-			if binaryVal == 1 {
-				grayImg.Set(x, y, img.At(x, y))
+				column[y] = 1
+				grayImg.Set(x, y, img.At(bounds.Min.X+x, bounds.Min.Y+y))
 			} else {
 				grayImg.Set(x, y, color.Black)
 			}
-			column = append(column, binaryVal)
 		}
-		pixels = append(pixels, column)
+		pixels[x] = column
 	}
 	return pixels, nil
 }
 
 func getWidthOfString(c *freetype.Context, s string) (fixed.Point26_6, error) {
-	// nil rectangle is always empty so draw is never called
 	c.SetClip(image.Rectangle{})
-	p, err := c.DrawString(s, fixed.Point26_6{}) // 0,0
-	return p, err
+	return c.DrawString(s, fixed.Point26_6{})
 }
 
-// EncodeBitmapForMask converts a bitmap to the custom mask format. Height must be 16 pixel.
+// EncodeBitmapForMask converts a 16-pixel-high column bitmap to the mask wire format.
 func EncodeBitmapForMask(bitmap [][]byte) ([]byte, error) {
-	/*
-			    column encoded in 2b
-		      b1: line 0-7, bit 0-7
-		      b2: line 7-15, bit 0-7
-	*/
-
-	results := make([]byte, 0)
-	for i := range bitmap {
-		column := bitmap[i]
+	results := make([]byte, 0, len(bitmap)*2)
+	for i, column := range bitmap {
 		if len(column) != 16 {
-			log.Errorf("column %d wrong len %v", i, column)
+			return nil, fmt.Errorf("column %d has height %d, expected 16", i, len(column))
 		}
-
 		var val uint16
-		for j := range column {
-			if column[j] == 1 {
-				switch j {
-				case 0:
-					val = val | 128
-
-				case 1:
-					val = val | 64
-
-				case 2:
-					val = val | 32
-
-				case 3:
-					val = val | 16
-
-				case 4:
-					val = val | 8
-
-				case 5:
-					val = val | 4
-
-				case 6:
-					val = val | 2
-
-				case 7:
-					val = val | 1
-
-				case 8:
-					val = val | 32768
-
-				case 9:
-					val = val | 16384
-
-				case 10:
-					val = val | 8192
-
-				case 11:
-					val = val | 4096
-
-				case 12:
-					val = val | 2048
-
-				case 13:
-					val = val | 1024
-
-				case 14:
-					val = val | 512
-
-				case 15:
-					val = val | 256
-
+		for y, pixel := range column {
+			if pixel == 1 {
+				if y < 8 {
+					val |= uint16(1 << (7 - y))
+				} else {
+					val |= uint16(1 << (15 - (y - 8)))
 				}
 			}
 		}
-
-		intBytes := make([]byte, 2)
-		binary.LittleEndian.PutUint16(intBytes, val)
-
-		results = append(results, intBytes...)
+		buf := make([]byte, 2)
+		binary.LittleEndian.PutUint16(buf, val)
+		results = append(results, buf...)
 	}
-
 	return results, nil
 }
 
-// EncodeColorArrayForMask envodes a white color array
+// EncodeColorArrayForMask creates a white RGB triplet for every column.
 func EncodeColorArrayForMask(columns int) []byte {
-	//white text
-	results := make([]byte, 0)
+	results := make([]byte, 0, columns*3)
 	for i := 0; i < columns; i++ {
-		results = append(results, []byte{0xFF, 0xFF, 0xFF}...)
+		results = append(results, 0xff, 0xff, 0xff)
 	}
 	return results
 }
