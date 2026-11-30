@@ -1,6 +1,6 @@
 **Todo:**  
-- even connect it to other software, like touchdesigner
-  - control with hands
+- connect it to other software, like touchdesigner
+  - control with hands -> that is a possible functionality of the mask, I have checked on the producer's website.
 - apparently you can add music too to the mask
   - make like an animation sequence to match the music you play and it just changes with that
 
