@@ -46,7 +46,7 @@ To start up and make it connect to mask
 | `clearphoto` | Uploads a blank image to clear the currently uploaded image on the mask. |
 | `removephoto <path>` | Deletes the specified local image file after checking that it is a supported image. |
 | `exit` | Disconnects and quits. |
-| animation <path> | It composes GIF frames, converts them to the mask’s format, sends them sequentially, and follows the GIF’s timing and loop settings. Playback blocks until the GIF finishes; press Ctrl+C to stop one that loops forever. |
+| `animation <path>` | It composes GIF frames, converts them to the mask’s format, sends them sequentially, and follows the GIF’s timing and loop settings. Playback blocks until the GIF finishes; press Ctrl+C to stop one that loops forever. |
 
 ### Display modes
 
