@@ -1,7 +1,8 @@
 **Todo:**  
-- even connect it to other software, like touchdesigner
+3. even connect it to other software, like touchdesigner
   - control with hands
-- use with more complex photos or gifs
+2. use with more complex photos or gifs
+1. find out how the official app transfers animations
 
 # mask-go
 
@@ -12,14 +13,6 @@ Features:
 
 ![](image.png)
 ## Usage
-
-Simple usage example
-```go
-import "github.com/GoneUp/mask-go/mask"
-
-mask.InitAndConnect(true)
-mask.SetText("Hello world")
-```
 
 To start up and make it connect to mask
       
@@ -156,7 +149,22 @@ GIF playback caps `moving-bars` animations at 64 columns and `moving-signal` at 
 
 Text rendering uses the bundled Noto Sans font (embedded at build time), avoiding runtime font-discovery failures and diagnostic PNG files being written into the working directory. Text uploads report errors and time out if the mask does not confirm completion.
 
-## Crash hardening (v4)
-- Bluetooth initialization converts panics to returned errors and times out scanning for a mask.
-- Checks for missing services and malformed Bluetooth notification payloads.
-- CLI commands requiring arguments now report missing arguments instead of indexing an empty slice.
+For a smoother starting point, use a 64–128-column GIF with roughly 250–350 ms per frame.
+
+| GIF | Current size | App limit | Result |
+|---|---:|---:|---|
+| `mask-test-heart-blink.gif` | 16 × 16 | 128 columns | Within limit |
+| `mask-test-moving-bars.gif` | 64 × 16 | 64 columns for `moving-bars` | At limit |
+| `mask-test-moving-bars-valid.gif` | 64 × 16 | 64 columns for `moving-bars` | At limit |
+| `mask-test-moving-signal.gif` | 128 × 16 | 128 columns | At limit |
+
+- compressed file size isn’t the main Bluetooth constraint. 
+- The app decodes the GIF and uploads each frame as mask data. 
+- The current frame widths correspond to about **80 bytes** for the heart, **320 bytes** for either bars GIF, and **640 bytes** for the signal GIF.
+
+- The arrow is **not part of these GIFs**, and resizing won’t reliably remove it. 
+- The `animation uploader` sends every frame to the mask over Bluetooth, waiting for acknowledgements. 
+- The arrow is likely the mask’s own transfer indicator, which can reappear while frames are being uploaded. 
+- The repository has no command to hide that indicator. For a performance where the arrow must not appear, use an animation already stored on the mask, if available; otherwise, hiding it would require a mask feature or firmware/protocol change.
+
+- his project currently documents BLE only
