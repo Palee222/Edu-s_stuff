@@ -7,7 +7,6 @@
     - switch animations through gesture sensing
     - set switch of the gesture to change the face, content to be played, way of loop playback
 2. use with more complex photos or gifs
-3. find out how the official app transfers animations
 
 # mask-go
 
