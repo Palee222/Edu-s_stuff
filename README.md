@@ -1,6 +1,11 @@
 **Todo:**  
 1. even connect it to other software, like touchdesigner
-  - control with hands
+  - microphone rythm option (according to user manual)
+    - it can recognize other external sounds to control the lighting effect of the mask
+   
+  - gesture settings (info from user manual)
+    - switch animations through gesture sensing
+    - set switch of the gesture to change the face, content to be played, way of loop playback
 2. use with more complex photos or gifs
 3. find out how the official app transfers animations
 
