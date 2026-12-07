@@ -402,7 +402,7 @@ func initUpload(bitmap []byte, colorArray []byte, done chan error) error {
 	buf = append(buf, byte(0))
 
 	buf = padByteArray(buf, btPaddedPacketSize)
-	log.Infof("Upload Init upload totlen %d, bit len %d out: %v", currentUpload.totalLen, len(currentUpload.bitmap), buf)
+	log.Debugf("Upload Init upload totlen %d, bit len %d out: %v", currentUpload.totalLen, len(currentUpload.bitmap), buf)
 
 	uploadRunning = true
 	err := SendDataToBtChar(genralBtChar, EncryptAes128(buf))
@@ -431,7 +431,7 @@ func maskUploadCallback(encBuffer []byte) {
 	strLen := buf[0]
 	resp := string(buf[1 : int(strLen)+1])
 
-	log.Infof("Callback data: %v, hex: %s, parsed resp %s", buf, hex.EncodeToString(buf), resp)
+	log.Debugf("Callback data: %v, hex: %s, parsed resp %s", buf, hex.EncodeToString(buf), resp)
 
 	if resp == "DATSOK" {
 		//ok, we can start to send
@@ -491,7 +491,7 @@ func maskUploadPart() error {
 
 	//buf = padByteArray(buf, 100)
 
-	log.Infof("upload data pkt %d: len %d, data %s", currentUpload.packetCount, bytesToSend, hex.EncodeToString(buf))
+	log.Debugf("upload data pkt %d: len %d, data %s", currentUpload.packetCount, bytesToSend, hex.EncodeToString(buf))
 	if err := SendDataToBtChar(uploadBtChar, buf); err != nil {
 		return err
 	}

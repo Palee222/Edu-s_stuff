@@ -171,4 +171,9 @@ For a smoother starting point, use a 64–128-column GIF with roughly 250–350 
 - The arrow is likely the mask’s own transfer indicator, which can reappear while frames are being uploaded. 
 - The repository has no command to hide that indicator. For a performance where the arrow must not appear, use an animation already stored on the mask, if available; otherwise, hiding it would require a mask feature or firmware/protocol change.
 
-- his project currently documents BLE only
+The connection used in the app:
+It uses **Bluetooth** (Bluetooth Low Energy). Shining Mask is the companion app for LED display masks. It's an app to control an LED display mask. The app's instructions have you turn on Bluetooth and connect to the mask. Pictures you take or import are uploaded to the mask from your phone.
+
+The animations and images are small, low-resolution frames made for the mask's LED matrix, so a short-range Bluetooth link can transfer them quickly. That's why it feels smooth.
+
+Security is weak, though. The app encrypts the connection with AES-128, but it uses a fixed key that's publicly available on GitHub, so anyone's app could control any mask within Bluetooth range.
