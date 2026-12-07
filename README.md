@@ -1,8 +1,8 @@
 **Todo:**  
-3. even connect it to other software, like touchdesigner
+1. even connect it to other software, like touchdesigner
   - control with hands
 2. use with more complex photos or gifs
-1. find out how the official app transfers animations
+3. find out how the official app transfers animations
 
 # mask-go
 
