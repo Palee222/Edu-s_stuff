@@ -1,18 +1,3 @@
-Next semester project plan -> a recipe app from the own products of Mercadona, I have a seen a lot of videos but here is no one single place for stuff made out of Hacendado stuff
-  - only recipes made out of Hacendado products
-  - Based on what you have it can give recommendations
-    - based on what you want and it can give what else do you need to buy
-    - or event if you dont know what you want, you just type or scan in your Hacendado stuff at home and gives recommendations based on that
-  - Plus, maybe if the food works out, I can extend these out for the rest of the categories
-    - like makeup tutorials for mercada products
-   
-  - They dont have this currently but they have a youtube chanel
-    - They put their recepts here but it wuld be great if there could be something written and integrated to their website
-    - I don't think many people know of this channel
-    - and as far as I know spanish people everyone like their own or at least their family's recipe
-    - So it would be nice that you also could add your own recipes from Hacendado stuff
-   
-
 **Todo:**  
 1. even connect it to other software, like touchdesigner
   - microphone rythm option (according to user manual)
