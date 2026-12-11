@@ -1,3 +1,4 @@
+
 **Todo:**  
 1. even connect it to other software, like touchdesigner
   - microphone rythm option (according to user manual)
@@ -36,13 +37,13 @@ To start up and make it connect to mask
 | `bg <#RRGGBB>` | Sets the text background color, e.g. `bg #000000`. |
 | `text` | Uploads a hard-coded test pattern. |
 | `text2` | Uploads another hard-coded test image. |
-| `text3 <message>` | Displays your message, e.g. `text3 Hello mask`. |
+| `text3 <message>` | Displays your message, e.g. `text3 Hello mask`. | Still shows a download arrow when I try to get through the text. Decrease safety maybe.
 | `photo <path>` | Uploads an image file, e.g. `photo photosforuse/image.png`. Quote paths containing spaces. |
-| `animation <path>` | Plays an animated GIF from a file, e.g. `animation photosforuse/mask-test-moving-bars.gif`. |
 | `clearphoto` | Uploads a blank image to clear the currently uploaded image on the mask. |
 | `removephoto <path>` | Deletes the specified local image file after checking that it is a supported image. |
 | `exit` | Disconnects and quits. |
-| `animation <path>` | It composes GIF frames, converts them to the mask’s format, sends them sequentially, and follows the GIF’s timing and loop settings. Playback blocks until the GIF finishes; press Ctrl+C to stop one that loops forever. |
+| `animation <path>` | It composes GIF frames, converts them to the mask’s format, sends them sequentially, and follows the GIF’s timing and loop settings. Playback blocks until the GIF finishes; press Ctrl+C to stop one that loops forever. | 
+
 
 ### Display modes
 
@@ -177,3 +178,5 @@ It uses **Bluetooth** (Bluetooth Low Energy). Shining Mask is the companion app 
 The animations and images are small, low-resolution frames made for the mask's LED matrix, so a short-range Bluetooth link can transfer them quickly. That's why it feels smooth.
 
 Security is weak, though. The app encrypts the connection with AES-128, but it uses a fixed key that's publicly available on GitHub, so anyone's app could control any mask within Bluetooth range.
+
+Thanks for reading through the README. As a "reward" here is my idea that you may like and also I MAY enjoy doing. I would be interested in your input on this idea.
