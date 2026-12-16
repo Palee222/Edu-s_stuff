@@ -13,33 +13,33 @@ type encodedGIFFrame struct {
 	diyData []byte
 }
 
-// PlayGIFFromFile stores GIF frames in consecutive DIY slots and starts mask-native playback.
-func PlayGIFFromFile(path string, firstSlot byte) error {
+// PreloadGIFFromFile stores GIF frames in consecutive DIY slots without starting playback.
+func PreloadGIFFromFile(path string, firstSlot byte) ([]byte, error) {
 	if !IsConnected() {
-		return fmt.Errorf("not connected")
+		return nil, fmt.Errorf("not connected")
 	}
 
 	file, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("open GIF %q: %w", path, err)
+		return nil, fmt.Errorf("open GIF %q: %w", path, err)
 	}
 	animation, decodeErr := gif.DecodeAll(file)
 	closeErr := file.Close()
 	if decodeErr != nil {
-		return fmt.Errorf("decode GIF %q: %w", path, decodeErr)
+		return nil, fmt.Errorf("decode GIF %q: %w", path, decodeErr)
 	}
 	if closeErr != nil {
-		return fmt.Errorf("close GIF %q: %w", path, closeErr)
+		return nil, fmt.Errorf("close GIF %q: %w", path, closeErr)
 	}
 
 	frames, err := encodeGIFFrames(animation)
 	if err != nil {
-		return fmt.Errorf("prepare GIF %q: %w", path, err)
+		return nil, fmt.Errorf("prepare GIF %q: %w", path, err)
 	}
 
 	slots, err := consecutiveDIYSlots(firstSlot, len(frames))
 	if err != nil {
-		return fmt.Errorf("prepare GIF %q: %w", path, err)
+		return nil, fmt.Errorf("prepare GIF %q: %w", path, err)
 	}
 
 	log.Warnf("GIF uses DIY slots %d-%d; images in these slots will be overwritten",
@@ -48,8 +48,18 @@ func PlayGIFFromFile(path string, firstSlot byte) error {
 		log.Infof("Uploading GIF frame %d/%d to DIY slot %d (%d RGB bytes)",
 			i+1, len(frames), slots[i], len(frame.diyData))
 		if err := UploadDIYImage(frame.diyData, slots[i]); err != nil {
-			return fmt.Errorf("upload GIF frame %d to DIY slot %d: %w", i+1, slots[i], err)
+			return nil, fmt.Errorf("upload GIF frame %d to DIY slot %d: %w", i+1, slots[i], err)
 		}
+	}
+	log.Infof("GIF preloaded into DIY slots %d-%d", slots[0], slots[len(slots)-1])
+	return slots, nil
+}
+
+// PlayGIFFromFile stores GIF frames in consecutive DIY slots and starts mask-native playback.
+func PlayGIFFromFile(path string, firstSlot byte) error {
+	slots, err := PreloadGIFFromFile(path, firstSlot)
+	if err != nil {
+		return err
 	}
 	log.Info("Starting mask-native GIF playback")
 	return PlayDIYSequence(slots)

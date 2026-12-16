@@ -225,6 +225,34 @@ func doDemoControlLoop() {
 				log.Errorf("Play animation: %v", err)
 			}
 
+		case "preload":
+			path, firstSlot, err := commandPathAndSlot(cmd)
+			if err != nil {
+				log.Errorf("Preload animation: %v (usage: preload <gif-path> <first-slot>)", err)
+				continue
+			}
+			slots, err := mask.PreloadGIFFromFile(path, firstSlot)
+			if err != nil {
+				log.Errorf("Preload animation: %v", err)
+				continue
+			}
+			slotArgs := make([]string, len(slots))
+			for i, slot := range slots {
+				slotArgs[i] = strconv.Itoa(int(slot))
+			}
+			log.Infof("Preloaded GIF into DIY slots %v. Play it with: playseq %s",
+				slots, strings.Join(slotArgs, " "))
+
+		case "playseq":
+			slots, err := commandDIYSlots(cmd)
+			if err != nil {
+				log.Errorf("Play DIY sequence: %v (usage: playseq <slot> [slot...])", err)
+				continue
+			}
+			if err := mask.PlayDIYSequence(slots); err != nil {
+				log.Errorf("Play DIY sequence: %v", err)
+			}
+
 		case "clearphoto":
 			if err := mask.ClearImage(); err != nil {
 				log.Errorf("Clear photo: %v", err)
@@ -286,6 +314,23 @@ func commandPathAndSlot(cmd string) (string, byte, error) {
 		return "", 0, err
 	}
 	return path, byte(slot), nil
+}
+
+func commandDIYSlots(cmd string) ([]byte, error) {
+	fields := strings.Fields(strings.TrimSpace(cmd))
+	if len(fields) < 2 {
+		return nil, fmt.Errorf("provide one or more DIY slots")
+	}
+
+	slots := make([]byte, 0, len(fields)-1)
+	for _, field := range fields[1:] {
+		slot, err := strconv.ParseUint(field, 10, 8)
+		if err != nil {
+			return nil, fmt.Errorf("invalid DIY slot %q: %w", field, err)
+		}
+		slots = append(slots, byte(slot))
+	}
+	return slots, nil
 }
 
 func removePhotoFile(path string) error {

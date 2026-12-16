@@ -10,11 +10,12 @@
 1. even connect it to other software, like touchdesigner
 2. microphone rythm option (according to user manual)
   - it can recognize other external sounds to control the lighting effect of the mask
-
 3. gesture settings (info from user manual)
   - switch animations through gesture sensing
   - set switch of the gesture to change the face, content to be played, way of loop playback
 
+User manual for the app:
+- https://manuals.plus/m/13187a437a6b36ff2323073bfb60be0d47040885a6fa76b567a4482a42f3cf41
 # mask-go
 
 Features:
@@ -46,7 +47,9 @@ To start up and make it connect to mask
 | `clearphoto` | Uploads a blank image to clear the currently uploaded image on the mask. |
 | `removephoto <path>` | Deletes the specified local image file after checking that it is a supported image. |
 | `exit` | Disconnects and quits. |
-| `animation <path> <first-slot>` | Stores GIF frames in consecutive DIY slots, then asks the mask to play that slot sequence. Choose a free slot range; those slots are overwritten. |
+| `preload <path> <first-slot>` | Uploads GIF frames into consecutive DIY slots without playing them; reports the slots used. |
+| `playseq <slot> [slot...]` | Plays one or more images already stored in DIY slots, in the order given. |
+| `animation <path> <first-slot>` | Preloads GIF frames into consecutive DIY slots, then plays them. Choose a free slot range; those slots are overwritten. |
 
 ### Display modes
 
@@ -131,10 +134,18 @@ For that reason, pictures with strong contrast and simple, bright subjects work 
 Run:
 
 ```text
-animation "photosforuse/your-animation.gif" <first-slot>
+preload "photosforuse/your-animation.gif" <first-slot>
 ```
 
-The command composites each frame, center-crops it to the DIY image aspect ratio, and encodes a 46 × 58 RGB pixel grid for each slot. This slot-specific format differs from the packed bitmap used by the regular `photo` upload. It then sends one native `PLAY` sequence to the mask. DIY slots are numbered 1–20; the GIF must fit from the selected starting slot to slot 20. Existing images in those slots will be overwritten, so choose a range you are willing to replace.
+The preload command composites each frame, center-crops it to the DIY image aspect ratio, and encodes a 46 × 58 RGB pixel grid for each slot. This slot-specific format differs from the packed bitmap used by the regular `photo` upload. It uploads the frames but does not start playback. DIY slots are numbered 1–20; the GIF must fit from the selected starting slot to slot 20. Existing images in those slots will be overwritten, so choose a range you are willing to replace.
+
+After preloading, use the slots reported by the command to play the sequence, for example:
+
+```text
+playseq 1 2 3 4
+```
+
+The existing `animation <path> <first-slot>` command still performs both steps: it uploads the GIF and immediately asks the mask to play those slots.
 
 The initial storage step transfers each frame and waits for the mask's upload acknowledgements; the download arrow may appear while this is happening. Once the frames are stored, the mask plays them from its own memory. The Go program does not upload frames or wait for per-frame acknowledgements during playback, which is intended to avoid the transfer arrow while the animation is running.
 
