@@ -216,12 +216,12 @@ func doDemoControlLoop() {
 			}
 
 		case "animation":
-			path, err := commandPath(cmd)
+			path, firstSlot, err := commandPathAndSlot(cmd)
 			if err != nil {
-				log.Errorf("Play animation: %v", err)
+				log.Errorf("Play animation: %v (usage: animation <gif-path> <first-slot>)", err)
 				continue
 			}
-			if err := mask.PlayGIFFromFile(path); err != nil {
+			if err := mask.PlayGIFFromFile(path, firstSlot); err != nil {
 				log.Errorf("Play animation: %v", err)
 			}
 
@@ -266,6 +266,26 @@ func commandPath(cmd string) (string, error) {
 		path = unquoted
 	}
 	return path, nil
+}
+
+func commandPathAndSlot(cmd string) (string, byte, error) {
+	trimmed := strings.TrimSpace(cmd)
+	slotSeparator := strings.LastIndexAny(trimmed, " \t")
+	if slotSeparator < 0 {
+		return "", 0, fmt.Errorf("provide a GIF path and starting DIY slot")
+	}
+
+	slotText := trimmed[slotSeparator+1:]
+	slot, err := strconv.ParseUint(slotText, 10, 8)
+	if err != nil {
+		return "", 0, fmt.Errorf("invalid starting DIY slot %q: %w", slotText, err)
+	}
+
+	path, err := commandPath(strings.TrimSpace(trimmed[:slotSeparator]))
+	if err != nil {
+		return "", 0, err
+	}
+	return path, byte(slot), nil
 }
 
 func removePhotoFile(path string) error {

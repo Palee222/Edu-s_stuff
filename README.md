@@ -1,7 +1,10 @@
 **What you can do now**
 - from terminal run the commands below
-- upload gifs and photos from you files through terminal
+- upload gifs and photos from you files through termina
+  - for gifs you have to pre upload it to 20 slots
+  - live upload would need to be solved in the masks firmware
 - text output also
+
 
 **Todo:**  
 1. even connect it to other software, like touchdesigner
@@ -12,7 +15,6 @@
   - switch animations through gesture sensing
   - set switch of the gesture to change the face, content to be played, way of loop playback
 
-
 # mask-go
 
 Features:
@@ -20,9 +22,7 @@ Features:
 - Controlling the mask remotely (Brightness, Static image, Anmination, Text speed, Text color)
 - Uploading/showing text on the mask
 
-![](image.png)
 ## Usage
-
 To start up and make it connect to mask
 
     go run .
@@ -46,8 +46,7 @@ To start up and make it connect to mask
 | `clearphoto` | Uploads a blank image to clear the currently uploaded image on the mask. |
 | `removephoto <path>` | Deletes the specified local image file after checking that it is a supported image. |
 | `exit` | Disconnects and quits. |
-| `animation <path>` | It composes GIF frames, converts them to the mask’s format, sends them sequentially, and follows the GIF’s timing and loop settings. Playback blocks until the GIF finishes; press Ctrl+C to stop one that loops forever. |
-
+| `animation <path> <first-slot>` | Stores GIF frames in consecutive DIY slots, then asks the mask to play that slot sequence. Choose a free slot range; those slots are overwritten. |
 
 ### Display modes
 
@@ -127,59 +126,30 @@ luminance = (299 × red + 587 × green + 114 × blue) ÷ 1000
 
 For that reason, pictures with strong contrast and simple, bright subjects work much better than detailed photographs or low-contrast images.
 
-## Animated GIF criteria
+## Animated GIFs
 
-Use:
+Run:
 
 ```text
-animation photosforuse/mask-test-moving-bars.gif
+animation "photosforuse/your-animation.gif" <first-slot>
 ```
 
-For GIF animation:
+The command composites each frame, center-crops it to the DIY image aspect ratio, and encodes a 46 × 58 RGB pixel grid for each slot. This slot-specific format differs from the packed bitmap used by the regular `photo` upload. It then sends one native `PLAY` sequence to the mask. DIY slots are numbered 1–20; the GIF must fit from the selected starting slot to slot 20. Existing images in those slots will be overwritten, so choose a range you are willing to replace.
 
-- Each frame is composited and converted using the same 16-pixel-high and 4998-column limit.
-- Each frame is sent as a separate mask image.
-- Frame timing comes from GIF delay values.
-- Missing or zero-delay frames use a **100 ms** default.
-- GIF loop settings are respected.
-- GIFs without a loop limit play indefinitely until interrupted.
-- The display blocks until playback finishes.
+The initial storage step transfers each frame and waits for the mask's upload acknowledgements; the download arrow may appear while this is happening. Once the frames are stored, the mask plays them from its own memory. The Go program does not upload frames or wait for per-frame acknowledgements during playback, which is intended to avoid the transfer arrow while the animation is running.
 
-This behavior is implemented in `mask/animation.go`.
+The native playlist command does not carry GIF frame delays or loop settings. Playback cadence and looping are controlled by the mask firmware, so verify those details on the device. Playback setup returns to the terminal after the mask confirms the playlist command.
 
+This behavior is implemented in `mask/animation.go` and `mask/mask.go`.
 
 **If you need to install go:**
 
     https://go.dev/dl/
 
-### Animation sizing and text upload
+### Text upload
 
-Text rendering uses the bundled Noto Sans font, avoiding runtime font-discovery failures and diagnostic PNG files being written into the working directory.
-Text uploads report errors and time out if the mask does not confirm completion.
+- Text rendering uses the bundled Noto Sans font, avoiding runtime font-discovery failures and diagnostic PNG files being written into the working directory.
+- Text uploads report errors and time out if the mask does not confirm completion.
 
-For a smoother starting point, use a 64–128-column GIF with roughly 250–350 ms per frame.
-
-| GIF | Current size | App limit | Result |
-|---|---:|---:|---|
-| `mask-test-heart-blink.gif` | 16 × 16 | 128 columns | Within limit |
-| `mask-test-moving-bars.gif` | 64 × 16 | 64 columns for `moving-bars` | At limit |
-| `mask-test-moving-bars-valid.gif` | 64 × 16 | 64 columns for `moving-bars` | At limit |
-| `mask-test-moving-signal.gif` | 128 × 16 | 128 columns | At limit |
-
-- compressed file size isn’t the main Bluetooth constraint.
-- The app decodes the GIF and uploads each frame as mask data.
-- The current frame widths correspond to about **80 bytes** for the heart, **320 bytes** for either bars GIF, and **640 bytes** for the signal GIF.
-
-- The arrow is **not part of these GIFs**, and resizing won’t reliably remove it.
-- The `animation uploader` sends every frame to the mask over Bluetooth, waiting for acknowledgements.
-- The arrow is likely the mask’s own transfer indicator, which can reappear while frames are being uploaded.
-- The repository has no command to hide that indicator. For a performance where the arrow must not appear, use an animation already stored on the mask, if available; otherwise, hiding it would require a mask feature or firmware/protocol change.
-
-The connection used in the app:
-It uses **Bluetooth** (Bluetooth Low Energy). Shining Mask is the companion app for LED display masks. It's an app to control an LED display mask. The app's instructions have you turn on Bluetooth and connect to the mask. Pictures you take or import are uploaded to the mask from your phone.
-
-The animations and images are small, low-resolution frames made for the mask's LED matrix, so a short-range Bluetooth link can transfer them quickly. That's why it feels smooth.
-
-Security is weak, though. The app encrypts the connection with AES-128, but it uses a fixed key that's publicly available on GitHub, so anyone's app could control any mask within Bluetooth range.
-
-Thanks for reading through the README. As a "reward" here is my idea that you may like and also I MAY enjoy doing. I would be interested in your input on this idea.
+### The connection used in the app:
+- It uses **Bluetooth** (Bluetooth Low Energy). Shining Mask is the companion app for LED display masks. It's an app to control an LED display mask. The app's instructions have you turn on Bluetooth and connect to the mask. Pictures you take or import are uploaded to the mask from your phone.

@@ -46,3 +46,19 @@ func TestRemovePhotoFileRejectsNonImage(t *testing.T) {
 		t.Errorf("non-image file was removed: %v", err)
 	}
 }
+
+func TestCommandPathAndSlot(t *testing.T) {
+	path, slot, err := commandPathAndSlot(`animation "photos for use/test.gif" 6`)
+	if err != nil {
+		t.Fatalf("commandPathAndSlot() error = %v", err)
+	}
+	if path != "photos for use/test.gif" || slot != 6 {
+		t.Fatalf("commandPathAndSlot() = (%q, %d), want (%q, 6)", path, slot, "photos for use/test.gif")
+	}
+}
+
+func TestCommandPathAndSlotRequiresSlot(t *testing.T) {
+	if _, _, err := commandPathAndSlot("animation photosforuse/test.gif"); err == nil {
+		t.Fatal("commandPathAndSlot() error = nil, want missing-slot error")
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	logrus "github.com/sirupsen/logrus"
@@ -18,6 +19,8 @@ type uploadBuffer struct {
 	totalLen       uint16
 	bytesSent      uint16
 	packetCount    byte
+	slot           byte
+	timestamp      uint32
 	done           chan error
 }
 
@@ -33,7 +36,16 @@ var uploadBtChar *bluetooth.DeviceCharacteristic
 const btMaxPacketSize int = 100 //packets above this size are not accepted by the mask, relevant for text upload
 const btPaddedPacketSize byte = 16
 
+const (
+	diyImageSlotCount      = 20
+	diyPlayPacketSlotCount = 10
+	diyPlayAckTimeout      = 10 * time.Second
+	diyImageUploadTimeout  = 60 * time.Second
+)
+
 var log logrus.Logger
+var playAckMu sync.Mutex
+var playAckChan chan struct{}
 
 // InitAndConnect searches and connects to a mask over BLE
 // BLE must be enabled
@@ -140,6 +152,9 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 	//reset state
 	uploadRunning = false
 	currentUpload = uploadBuffer{}
+	playAckMu.Lock()
+	playAckChan = nil
+	playAckMu.Unlock()
 	return nil
 }
 
@@ -235,6 +250,128 @@ func SetDIYImage(image byte) error {
 	log.Debug("out: ", buf)
 
 	return SendDataToBtChar(genralBtChar, EncryptAes128(buf))
+}
+
+// UploadDIYImage stores one DIY-format RGB image in a numbered slot.
+func UploadDIYImage(imageData []byte, slot byte) error {
+	if slot == 0 || slot > diyImageSlotCount {
+		return fmt.Errorf("DIY slot must be between 1 and %d", diyImageSlotCount)
+	}
+
+	done := make(chan error, 1)
+	if err := initDIYSlotUpload(imageData, slot, uint32(time.Now().Unix()), done); err != nil {
+		return err
+	}
+
+	timer := time.NewTimer(diyImageUploadTimeout)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("upload DIY slot %d: %w", slot, err)
+		}
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("timed out uploading DIY slot %d", slot)
+	}
+}
+
+// PlayDIYSequence asks the mask to play a sequence of images already stored in DIY slots.
+func PlayDIYSequence(slots []byte) error {
+	packets, err := buildDIYPlayPackets(slots)
+	if err != nil {
+		return err
+	}
+
+	for i, packet := range packets {
+		if err := sendDIYPlayPacket(packet, i == 0); err != nil {
+			return fmt.Errorf("start DIY sequence: %w", err)
+		}
+	}
+	return nil
+}
+
+func buildDIYPlayPackets(slots []byte) ([][]byte, error) {
+	if len(slots) == 0 || len(slots) > diyImageSlotCount {
+		return nil, fmt.Errorf("DIY sequence must contain between 1 and %d slots", diyImageSlotCount)
+	}
+	for _, slot := range slots {
+		if slot == 0 || slot > diyImageSlotCount {
+			return nil, fmt.Errorf("DIY slot numbers must be between 1 and %d", diyImageSlotCount)
+		}
+	}
+
+	first := make([]byte, btPaddedPacketSize)
+	copy(first[1:5], "PLAY")
+	first[5] = byte(len(slots))
+	firstPacketSlots := len(slots)
+	if firstPacketSlots > diyPlayPacketSlotCount {
+		first[0] = 19
+		firstPacketSlots = diyPlayPacketSlotCount
+	} else {
+		first[0] = byte(firstPacketSlots + 5)
+	}
+	copy(first[6:6+firstPacketSlots], slots[:firstPacketSlots])
+	packets := [][]byte{first}
+
+	if len(slots) > diyPlayPacketSlotCount {
+		remaining := make([]byte, btPaddedPacketSize)
+		remainingSlots := slots[diyPlayPacketSlotCount:]
+		remaining[0] = byte(len(remainingSlots))
+		copy(remaining[1:], remainingSlots)
+		packets = append(packets, remaining)
+	}
+	return packets, nil
+}
+
+func sendDIYPlayPacket(packet []byte, waitForAck bool) error {
+	var ack chan struct{}
+	if waitForAck {
+		ack = make(chan struct{}, 1)
+		playAckMu.Lock()
+		if playAckChan != nil {
+			playAckMu.Unlock()
+			return fmt.Errorf("another DIY playback command is awaiting acknowledgement")
+		}
+		playAckChan = ack
+		playAckMu.Unlock()
+		defer func() {
+			playAckMu.Lock()
+			if playAckChan == ack {
+				playAckChan = nil
+			}
+			playAckMu.Unlock()
+		}()
+	}
+
+	if err := SendDataToBtChar(genralBtChar, EncryptAes128(packet)); err != nil {
+		return err
+	}
+	if !waitForAck {
+		return nil
+	}
+
+	timer := time.NewTimer(diyPlayAckTimeout)
+	defer timer.Stop()
+	select {
+	case <-ack:
+		return nil
+	case <-timer.C:
+		return fmt.Errorf("timed out waiting for PLAYOK")
+	}
+}
+
+func signalDIYPlayAck() {
+	playAckMu.Lock()
+	ack := playAckChan
+	playAckMu.Unlock()
+	if ack == nil {
+		return
+	}
+	select {
+	case ack <- struct{}{}:
+	default:
+	}
 }
 
 // Sets speed, range 0-255
@@ -363,6 +500,17 @@ func InitUpload(bitmap []byte, colorArray []byte) error {
 }
 
 func initUpload(bitmap []byte, colorArray []byte, done chan error) error {
+	return initUploadTarget(bitmap, colorArray, done, 0, 0)
+}
+
+func initDIYSlotUpload(imageData []byte, slot byte, timestamp uint32, done chan error) error {
+	if slot == 0 || slot > diyImageSlotCount {
+		return fmt.Errorf("DIY slot must be between 1 and %d", diyImageSlotCount)
+	}
+	return initUploadTarget(imageData, nil, done, slot, timestamp)
+}
+
+func initUploadTarget(bitmap []byte, colorArray []byte, done chan error, slot byte, timestamp uint32) error {
 	if !IsConnected() {
 		return fmt.Errorf("not connected")
 	}
@@ -370,12 +518,17 @@ func initUpload(bitmap []byte, colorArray []byte, done chan error) error {
 		log.Warn("Mask upload is already running!")
 		return fmt.Errorf("mask upload already running")
 	}
+	if len(bitmap)+len(colorArray) > int(^uint16(0)) {
+		return fmt.Errorf("image payload exceeds the mask's upload length limit")
+	}
 
 	//prep struct
 	currentUpload = uploadBuffer{}
 	currentUpload.bitmap = bitmap
 	currentUpload.colorArray = colorArray
 	currentUpload.done = done
+	currentUpload.slot = slot
+	currentUpload.timestamp = timestamp
 	currentUpload.totalLen = uint16(len(currentUpload.bitmap) + len(currentUpload.colorArray))
 	currentUpload.bytesSent = 0
 	currentUpload.completeBuffer = make([]byte, 0)
@@ -385,23 +538,7 @@ func initUpload(bitmap []byte, colorArray []byte, done chan error) error {
 	log.Debug("colorArray: ", currentUpload.colorArray)
 	//log.Debug("completeBuffer: ", currentUpload.completeBuffer)
 
-	//09DATS - 2 byte total len - 2 byte bitmap len
-	modeStr := []byte("DATS")
-
-	buf := []byte{}
-	buf = append(buf, 9)
-	buf = append(buf, modeStr...)
-
-	intBytes := make([]byte, 2)
-	binary.BigEndian.PutUint16(intBytes, currentUpload.totalLen)
-	buf = append(buf, intBytes...)
-
-	binary.BigEndian.PutUint16(intBytes, uint16(len(currentUpload.bitmap)))
-	buf = append(buf, intBytes...)
-
-	buf = append(buf, byte(0))
-
-	buf = padByteArray(buf, btPaddedPacketSize)
+	buf := buildUploadInitPacket(currentUpload.totalLen, uint16(len(currentUpload.bitmap)), slot)
 	log.Debugf("Upload Init upload totlen %d, bit len %d out: %v", currentUpload.totalLen, len(currentUpload.bitmap), buf)
 
 	uploadRunning = true
@@ -410,6 +547,22 @@ func initUpload(bitmap []byte, colorArray []byte, done chan error) error {
 		finishUpload(err)
 	}
 	return err
+}
+
+func buildUploadInitPacket(totalLen uint16, bitmapLen uint16, slot byte) []byte {
+	buf := []byte{9, 'D', 'A', 'T', 'S'}
+	lengths := make([]byte, 2)
+	binary.BigEndian.PutUint16(lengths, totalLen)
+	buf = append(buf, lengths...)
+
+	if slot == 0 {
+		binary.BigEndian.PutUint16(lengths, bitmapLen)
+		buf = append(buf, lengths...)
+		buf = append(buf, byte(0))
+	} else {
+		buf = append(buf, byte(0), slot, byte(1))
+	}
+	return padByteArray(buf, btPaddedPacketSize)
 }
 
 func maskUploadCallback(encBuffer []byte) {
@@ -452,7 +605,9 @@ func maskUploadCallback(encBuffer []byte) {
 		//yay we are done
 		finishUpload(nil)
 	} else if resp == "PLAYOK" {
-		//do nothing, resp to diy image
+		signalDIYPlayAck()
+	} else if strings.HasPrefix(resp, "ERROR") {
+		finishUpload(fmt.Errorf("mask rejected upload: %s", resp))
 	} else {
 		log.Warnf("unknown notify response: %s", resp)
 	}
@@ -502,16 +657,22 @@ func maskUploadPart() error {
 }
 
 func maskFinishUpload() error {
-	modeStr := []byte("DATCP")
-
-	buf := []byte{}
-	buf = append(buf, 5) //len
-	buf = append(buf, modeStr...)
-
-	buf = padByteArray(buf, btPaddedPacketSize)
+	buf := buildUploadFinishPacket(currentUpload.slot, currentUpload.timestamp)
 	log.Debug("finish upload out: ", buf)
 
 	return SendDataToBtChar(genralBtChar, EncryptAes128(buf))
+}
+
+func buildUploadFinishPacket(slot byte, timestamp uint32) []byte {
+	if slot == 0 {
+		return padByteArray([]byte{5, 'D', 'A', 'T', 'C', 'P'}, btPaddedPacketSize)
+	}
+
+	buf := []byte{9, 'D', 'A', 'T', 'C', 'P'}
+	timestampBytes := make([]byte, 4)
+	binary.BigEndian.PutUint32(timestampBytes, timestamp)
+	buf = append(buf, timestampBytes...)
+	return padByteArray(buf, btPaddedPacketSize)
 }
 
 // always returns a byte array with specified len

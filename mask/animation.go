@@ -2,31 +2,19 @@ package mask
 
 import (
 	"fmt"
-	xdraw "golang.org/x/image/draw"
 	"image"
 	"image/color"
 	"image/draw"
 	"image/gif"
 	"os"
-	"path/filepath"
-	"strings"
-	"time"
-)
-
-const (
-	defaultGIFFrameDelay   = 100 * time.Millisecond
-	animationUploadTimeout = 60 * time.Second
 )
 
 type encodedGIFFrame struct {
-	bitmap     []byte
-	colorArray []byte
-	delay      time.Duration
+	diyData []byte
 }
 
-// PlayGIFFromFile plays an animated GIF by uploading each frame in sequence.
-// It blocks until playback finishes; GIFs configured to loop forever run until interrupted.
-func PlayGIFFromFile(path string) error {
+// PlayGIFFromFile stores GIF frames in consecutive DIY slots and starts mask-native playback.
+func PlayGIFFromFile(path string, firstSlot byte) error {
 	if !IsConnected() {
 		return fmt.Errorf("not connected")
 	}
@@ -44,71 +32,46 @@ func PlayGIFFromFile(path string) error {
 		return fmt.Errorf("close GIF %q: %w", path, closeErr)
 	}
 
-	maxColumns := 128
-	if strings.Contains(strings.ToLower(filepath.Base(path)), "moving-bars") {
-		maxColumns = 64
-	}
-	frames, err := encodeGIFFramesMax(animation, maxColumns)
-	if strings.Contains(strings.ToLower(filepath.Base(path)), "moving-signal") {
-		for i := range frames {
-			frames[i].delay = 333 * time.Millisecond
-		} // ~3 FPS
-	} else if strings.Contains(strings.ToLower(filepath.Base(path)), "moving-bars") {
-		for i := range frames {
-			frames[i].delay = 286 * time.Millisecond
-		} // ~3.5 FPS
-	}
+	frames, err := encodeGIFFrames(animation)
 	if err != nil {
 		return fmt.Errorf("prepare GIF %q: %w", path, err)
 	}
 
-	// Animations are drawn as steady images; a leftover scroll/blink mode would garble them.
-	if err := SetMode(1); err != nil {
-		return fmt.Errorf("set steady mode: %w", err)
+	slots, err := consecutiveDIYSlots(firstSlot, len(frames))
+	if err != nil {
+		return fmt.Errorf("prepare GIF %q: %w", path, err)
 	}
 
-	infinite := animation.LoopCount == 0
-	plays := 1
-	if animation.LoopCount > 0 {
-		plays = animation.LoopCount + 1
-	}
-	for play := 0; infinite || play < plays; play++ {
-		for i, frame := range frames {
-			started := time.Now()
-			done := make(chan error, 1)
-			if err := initUpload(frame.bitmap, frame.colorArray, done); err != nil {
-				return fmt.Errorf("upload GIF frame %d: %w", i+1, err)
-			}
-
-			timer := time.NewTimer(animationUploadTimeout)
-			select {
-			case err := <-done:
-				if !timer.Stop() {
-					select {
-					case <-timer.C:
-					default:
-					}
-				}
-				if err != nil {
-					return fmt.Errorf("upload GIF frame %d: %w", i+1, err)
-				}
-			case <-timer.C:
-				return fmt.Errorf("timed out uploading GIF frame %d", i+1)
-			}
-
-			if remaining := frame.delay - time.Since(started); remaining > 0 {
-				time.Sleep(remaining)
-			}
+	log.Warnf("GIF uses DIY slots %d-%d; images in these slots will be overwritten",
+		slots[0], slots[len(slots)-1])
+	for i, frame := range frames {
+		log.Infof("Uploading GIF frame %d/%d to DIY slot %d (%d RGB bytes)",
+			i+1, len(frames), slots[i], len(frame.diyData))
+		if err := UploadDIYImage(frame.diyData, slots[i]); err != nil {
+			return fmt.Errorf("upload GIF frame %d to DIY slot %d: %w", i+1, slots[i], err)
 		}
 	}
-	return nil
+	log.Info("Starting mask-native GIF playback")
+	return PlayDIYSequence(slots)
+}
+
+func consecutiveDIYSlots(firstSlot byte, frameCount int) ([]byte, error) {
+	if firstSlot == 0 || firstSlot > diyImageSlotCount {
+		return nil, fmt.Errorf("starting DIY slot must be between 1 and %d", diyImageSlotCount)
+	}
+	if frameCount < 1 || frameCount > diyImageSlotCount-int(firstSlot)+1 {
+		return nil, fmt.Errorf("%d frames do not fit from DIY slot %d; slots are numbered 1 through %d",
+			frameCount, firstSlot, diyImageSlotCount)
+	}
+
+	slots := make([]byte, frameCount)
+	for i := range slots {
+		slots[i] = firstSlot + byte(i)
+	}
+	return slots, nil
 }
 
 func encodeGIFFrames(animation *gif.GIF) ([]encodedGIFFrame, error) {
-	return encodeGIFFramesMax(animation, 128)
-}
-
-func encodeGIFFramesMax(animation *gif.GIF, maxAnimationColumns int) ([]encodedGIFFrame, error) {
 	if animation == nil || len(animation.Image) == 0 {
 		return nil, fmt.Errorf("GIF has no frames")
 	}
@@ -159,28 +122,11 @@ func encodeGIFFramesMax(animation *gif.GIF, maxAnimationColumns int) ([]encodedG
 		}
 
 		draw.Draw(canvas, frame.Bounds(), frame, frame.Bounds().Min, draw.Over)
-		// Reduce oversized frames to the chosen mask-native width.
-		frameCanvas := canvas
-		if maxAnimationColumns > 0 && canvas.Bounds().Dx() > maxAnimationColumns {
-			scaledHeight := maxInt(1, int(float64(maxAnimationColumns)*float64(canvas.Bounds().Dy())/float64(canvas.Bounds().Dx())))
-			scaled := image.NewRGBA(image.Rect(0, 0, maxAnimationColumns, scaledHeight))
-			xdraw.CatmullRom.Scale(scaled, scaled.Bounds(), canvas, canvas.Bounds(), xdraw.Over, nil)
-			frameCanvas = scaled
-		}
-		bitmap, colorArray, err := EncodeImageForMask(frameCanvas)
+		diyData, err := EncodeDIYImageForMask(canvas)
 		if err != nil {
-			return nil, fmt.Errorf("encode frame %d: %w", i+1, err)
+			return nil, fmt.Errorf("encode DIY frame %d: %w", i+1, err)
 		}
-
-		delay := defaultGIFFrameDelay
-		if i < len(animation.Delay) && animation.Delay[i] > 0 {
-			delay = time.Duration(animation.Delay[i]) * 10 * time.Millisecond
-		}
-		frames = append(frames, encodedGIFFrame{
-			bitmap:     bitmap,
-			colorArray: colorArray,
-			delay:      delay,
-		})
+		frames = append(frames, encodedGIFFrame{diyData: diyData})
 		previousBounds = frame.Bounds().Intersect(canvas.Bounds())
 		previousDisposal = disposal
 	}
@@ -191,12 +137,4 @@ func cloneRGBA(src *image.RGBA) *image.RGBA {
 	dst := image.NewRGBA(src.Bounds())
 	draw.Draw(dst, dst.Bounds(), src, src.Bounds().Min, draw.Src)
 	return dst
-}
-
-// maxInt is compatible with the module's Go 1.18 language target.
-func maxInt(a, b int) int {
-	if a > b {
-		return a
-	}
-	return b
 }

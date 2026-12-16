@@ -75,3 +75,24 @@ func TestEncodeImageForMaskRejectsEmptyImage(t *testing.T) {
 		t.Fatal("EncodeImageForMask() error = nil, want an error")
 	}
 }
+
+func TestEncodeDIYImageForMaskUsesRGBColumnOrder(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, diyImageWidth, diyImageHeight))
+	img.SetRGBA(1, 2, color.RGBA{R: 12, G: 34, B: 56, A: 255})
+
+	data, err := EncodeDIYImageForMask(img)
+	if err != nil {
+		t.Fatalf("EncodeDIYImageForMask() error = %v", err)
+	}
+	if got, want := len(data), diyImageWidth*diyImageHeight*3; got != want {
+		t.Fatalf("DIY image payload length = %d, want %d", got, want)
+	}
+
+	offset := (1*diyImageHeight + 2) * 3
+	if got, want := data[offset:offset+3], []byte{12, 34, 56}; string(got) != string(want) {
+		t.Errorf("pixel at (1, 2) = %v, want RGB %v", got, want)
+	}
+	if got := data[:3]; string(got) != string([]byte{0, 0, 0}) {
+		t.Errorf("first pixel = %v, want black RGB", got)
+	}
+}

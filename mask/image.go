@@ -19,6 +19,8 @@ const (
 	maskImageHeight  = 16
 	maskImageMaxCols = 4998
 	maskPixelCutoff  = 64
+	diyImageWidth    = 46
+	diyImageHeight   = 58
 )
 
 // SetImageFromFile decodes an image file and uploads it in the mask's image format.
@@ -200,6 +202,48 @@ func EncodeImageForMask(img image.Image) ([]byte, []byte, error) {
 		return nil, nil, err
 	}
 	return bitmap, colorArray, nil
+}
+
+// EncodeDIYImageForMask encodes RGB pixels in the layout used by DIY-slot uploads.
+func EncodeDIYImageForMask(img image.Image) ([]byte, error) {
+	if img == nil {
+		return nil, fmt.Errorf("image is nil")
+	}
+	bounds := img.Bounds()
+	if bounds.Empty() {
+		return nil, fmt.Errorf("image has no pixels")
+	}
+
+	sourceRect := bounds
+	targetAspect := float64(diyImageWidth) / diyImageHeight
+	sourceAspect := float64(bounds.Dx()) / float64(bounds.Dy())
+	if sourceAspect > targetAspect {
+		cropWidth := int(math.Round(float64(bounds.Dy()) * targetAspect))
+		if cropWidth < 1 {
+			cropWidth = 1
+		}
+		sourceRect.Min.X += (bounds.Dx() - cropWidth) / 2
+		sourceRect.Max.X = sourceRect.Min.X + cropWidth
+	} else if sourceAspect < targetAspect {
+		cropHeight := int(math.Round(float64(bounds.Dx()) / targetAspect))
+		if cropHeight < 1 {
+			cropHeight = 1
+		}
+		sourceRect.Min.Y += (bounds.Dy() - cropHeight) / 2
+		sourceRect.Max.Y = sourceRect.Min.Y + cropHeight
+	}
+
+	resized := image.NewRGBA(image.Rect(0, 0, diyImageWidth, diyImageHeight))
+	xdraw.CatmullRom.Scale(resized, resized.Bounds(), img, sourceRect, draw.Src, nil)
+
+	pixels := make([]byte, 0, diyImageWidth*diyImageHeight*3)
+	for x := 0; x < diyImageWidth; x++ {
+		for y := 0; y < diyImageHeight; y++ {
+			pixel := color.NRGBAModel.Convert(resized.At(x, y)).(color.NRGBA)
+			pixels = append(pixels, pixel.R, pixel.G, pixel.B)
+		}
+	}
+	return pixels, nil
 }
 
 // ClearImage uploads a single blank column to replace the currently uploaded image.
