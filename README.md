@@ -8,6 +8,9 @@
 
 **Todo:**  
 1. even connect it to other software, like touchdesigner
+- What can’t currently be tested on the mask
+  - go run . -draw -text "TEST" renders text locally but does not connect to or display on the mask. 
+  - AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, microphone rhythm input, gesture control, and live GIF-frame streaming are not implemented, so there are no physical-mask test cases for those features yet.
 2. microphone rythm option (according to user manual)
   - it can recognize other external sounds to control the lighting effect of the mask
 3. gesture settings (info from user manual)
