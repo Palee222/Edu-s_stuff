@@ -179,3 +179,10 @@ For now how to put gifs:
 4. Connect DJESTHESIA to a cue receiver in the Go app—using whatever control interface DJESTHESIA supports—and have each incoming cue call PlayDIYSequence. The project doesn’t currently include that external-control receiver.
 
 That sends playlist commands instead of GIF frames during the set. The sequence can use up to 20 slots; the mask controls playback timing, so this won’t preserve GIF frame delays or loop settings. Those are device-side limitations, as noted in README.md.
+
+## Some other implementations of the mask if you are interested, please review it and let me know what do you need. Without answering ask Valentina, tell me what YOU want.
+- https://github.com/BishopFox/shining-mask
+- https://github.com/shawnrancatore/shining-mask (WII controller control)
+- https://github.com/GoneUp/mask-go (original repo for this one)
+- https://github.com/BrickCraftDream/Shining-Mask-stuff.git (technical limitations)
+- 
