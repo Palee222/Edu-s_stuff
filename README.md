@@ -53,6 +53,8 @@ To start up and make it connect to mask
 | `preload <path> <first-slot>` | Uploads GIF frames into consecutive DIY slots without playing them; reports the slots used. |
 | `playseq <slot> [slot...]` | Plays one or more images already stored in DIY slots, in the order given. |
 | `animation <path> <first-slot>` | Preloads GIF frames into consecutive DIY slots, then plays them. Choose a free slot range; those slots are overwritten. |
+| `djmode <directory> <first-slot>` | Preloads PNG, JPEG, and GIF files from a directory into consecutive DIY slots for performance-time selection. |
+| `dj <asset-name>` | Shows a preloaded DJ item by its filename without the extension; quote names containing spaces. |
 
 ### Display modes
 
@@ -156,6 +158,27 @@ The native playlist command does not carry GIF frame delays or loop settings. Pl
 
 This behavior is implemented in `mask/animation.go` and `mask/mask.go`.
 
+### DJ media mode
+
+Put the still images and GIFs for a set in one directory, then run `djmode` with the directory and first DIY slot, for example:
+
+```text
+djmode "photosforuse/dj set" 1
+```
+
+Files are loaded in filename order. A still image uses one DIY slot; each GIF frame uses one slot. The 20 DIY slots are shared with other preloaded images and animations, so the complete set must fit from the selected starting slot to slot 20. Slots used by this command are overwritten. The command checks the full slot requirement before uploading.
+
+After loading, select any item by its filename without the extension:
+
+```text
+dj smile
+dj "opening visuals"
+```
+
+GIFs play using the mask's built-in sequence playback. To switch visuals during a performance, enter another `dj <asset-name>` command. This is manual selection, not automatic microphone/music-reactive control; playback timing and looping remain firmware-controlled.
+
+The DJ mode commands are implemented in `dj_mode.go` and `mask/dj_media.go`.
+
 **If you need to install go:**
 
     https://go.dev/dl/
@@ -185,4 +208,8 @@ That sends playlist commands instead of GIF frames during the set. The sequence 
 - https://github.com/shawnrancatore/shining-mask (WII controller control)
 - https://github.com/GoneUp/mask-go (original repo for this one)
 - https://github.com/BrickCraftDream/Shining-Mask-stuff.git (technical limitations)
-- 
+
+
+## music reaction thing documentation
+- Run djmode "<directory>" <first-slot> to preload PNG/JPEG stills and GIFs into DIY slots, then use dj <asset-name> to switch visuals during the set. 
+- It checks slot capacity before uploading and reports each asset’s slots.

@@ -57,6 +57,8 @@ func main() {
 }
 
 func doDemoControlLoop() {
+	var djMode djMediaMode
+
 	//simple cmd struct
 	for {
 		log.Info("Input cmd please:")
@@ -251,6 +253,28 @@ func doDemoControlLoop() {
 			}
 			if err := mask.PlayDIYSequence(slots); err != nil {
 				log.Errorf("Play DIY sequence: %v", err)
+			}
+
+		case "djmode":
+			directory, firstSlot, err := commandPathAndSlot(cmd)
+			if err != nil {
+				log.Errorf("Load DJ media: %v (usage: djmode <directory> <first-slot>)", err)
+				continue
+			}
+			if err := djMode.preload(directory, firstSlot); err != nil {
+				log.Errorf("Load DJ media: %v", err)
+				continue
+			}
+			log.Info("DJ media is ready; select an item with: dj <asset-name>")
+
+		case "dj":
+			name, err := commandDJMediaName(cmd)
+			if err != nil {
+				log.Errorf("Select DJ media: %v (usage: dj <asset-name>)", err)
+				continue
+			}
+			if err := djMode.play(name); err != nil {
+				log.Errorf("Select DJ media: %v", err)
 			}
 
 		case "clearphoto":
