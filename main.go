@@ -25,8 +25,14 @@ func init() {
 	log.SetLevel(log.DebugLevel)
 }
 
+// connectToMask connects to the real mask over Bluetooth, or to the virtual mask
+// when -virtual is given. The "connect" command uses the same choice.
+var connectToMask = func() error { return mask.InitAndConnect(true) }
+
 // text3 qgQZ´
 func main() {
+	virtual := flag.Bool("virtual", false, "talk to the virtual mask (go run ./cmd/virtualmask) instead of Bluetooth")
+	virtualAddr := flag.String("virtual-addr", "127.0.0.1:8765", "address of the virtual mask, used with -virtual")
 	drawMode := flag.Bool("draw", false, "enables drawmode")
 	text := flag.String("text", "test", "string to draw")
 	removePhoto := flag.String("remove-photo", "", "deletes a local image file without connecting to the mask")
@@ -47,8 +53,13 @@ func main() {
 	}
 
 	log.SetReportCaller(true)
-	log.Info("MaskCmd started. Connecting to mask...")
-	err := mask.InitAndConnect(true)
+	if *virtual {
+		connectToMask = func() error { return mask.InitAndConnectVirtual(*virtualAddr, true) }
+		log.Infof("MaskCmd started. Connecting to VIRTUAL mask at %s...", *virtualAddr)
+	} else {
+		log.Info("MaskCmd started. Connecting to mask...")
+	}
+	err := connectToMask()
 	if err != nil {
 		log.Fatalf("Init failed with error %v", err)
 	}
@@ -71,7 +82,7 @@ func doDemoControlLoop() {
 
 		switch cmdSplit[0] {
 		case "connect":
-			err := mask.InitAndConnect(true)
+			err := connectToMask()
 			if err != nil {
 				log.Fatalf("Init failed with error %v", err)
 			}

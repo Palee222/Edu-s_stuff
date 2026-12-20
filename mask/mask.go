@@ -29,9 +29,17 @@ var currentUpload uploadBuffer
 
 var adapter = bluetooth.DefaultAdapter
 var btDevice *bluetooth.Device
-var genralBtChar *bluetooth.DeviceCharacteristic
+
+// charWriter is the small part of a BLE characteristic that this package writes to.
+// *bluetooth.DeviceCharacteristic satisfies it, and so does the virtual mask link
+// (see virtual.go), which is how the same code can talk to real or simulated hardware.
+type charWriter interface {
+	WriteWithoutResponse(p []byte) (n int, err error)
+}
+
+var genralBtChar charWriter
 var uploadNotificationBtChar *bluetooth.DeviceCharacteristic
-var uploadBtChar *bluetooth.DeviceCharacteristic
+var uploadBtChar charWriter
 
 const btMaxPacketSize int = 100 //packets above this size are not accepted by the mask, relevant for text upload
 const btPaddedPacketSize byte = 16
@@ -63,6 +71,10 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 	} else {
 		log.SetLevel(logrus.WarnLevel)
 	}
+
+	// Forget any earlier (real or virtual) connection before starting a new one.
+	disconnectVirtual()
+	genralBtChar, uploadBtChar = nil, nil
 
 	// Enable BLE interface.
 	must("enable BLE stack", adapter.Enable())
@@ -144,7 +156,9 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 		log.Error("one of the bt chars is nil!")
 		return fmt.Errorf("bt char is nil")
 	}
-	log.Info("generall ", genralBtChar.String())
+	if str, ok := genralBtChar.(fmt.Stringer); ok {
+		log.Info("generall ", str.String())
+	}
 
 	err = uploadNotificationBtChar.EnableNotifications(maskUploadCallback)
 	must("mask notify", err)
@@ -160,6 +174,7 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 
 // disconnects the bt device
 func Shutdown() {
+	disconnectVirtual()
 	if btDevice != nil {
 		btDevice.Disconnect()
 		time.Sleep(1 * time.Second)
@@ -168,7 +183,7 @@ func Shutdown() {
 
 // IsConnected checks if a mask is connected
 func IsConnected() bool {
-	return btDevice != nil
+	return btDevice != nil || virtualConnected()
 }
 
 // Sets the scroll mode
@@ -616,9 +631,12 @@ func maskUploadCallback(encBuffer []byte) {
 
 func finishUpload(err error) {
 	uploadRunning = false
-	if currentUpload.done != nil {
-		currentUpload.done <- err
-		currentUpload.done = nil
+	// Clear done *before* signalling: once the waiting caller wakes up it may start the
+	// next upload immediately, and must not have its new done channel wiped afterwards.
+	done := currentUpload.done
+	currentUpload.done = nil
+	if done != nil {
+		done <- err
 	}
 }
 
@@ -689,7 +707,7 @@ func SendRawData(sendbuf []byte) error {
 }
 
 // SendRawData sends a byte buffer to the specifed char, breaking it up if the buffer is to big
-func SendDataToBtChar(device *bluetooth.DeviceCharacteristic, sendbuf []byte) error {
+func SendDataToBtChar(device charWriter, sendbuf []byte) error {
 	if device == nil {
 		log.Error("bt char is not connected or usable")
 		return fmt.Errorf("bt char is not connected or usable")

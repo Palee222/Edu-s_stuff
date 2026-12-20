@@ -1,0 +1,57 @@
+:root{
+  --bg:#0e1015; --panel:#171a22; --panel2:#1e222d; --line:#2a2f3d; --text:#e6e9f0; --muted:#8a92a6;
+  --accent:#6ea8ff; --ok:#5ad19a; --warn:#f2b84b; --err:#ff6b6b; --cmd:#9ec5ff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:18px;margin:0 8px 0 0;letter-spacing:.3px}
+h2{font-size:13px;margin:0 0 10px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.pill{padding:3px 10px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12px;color:var(--muted)}
+.pill.on{color:var(--ok);border-color:#2c5b46}
+.pill.off{color:var(--warn);border-color:#5b4a22}
+.pill.warn{color:var(--err);border-color:#5b2b2b}
+.hidden{display:none !important}
+.muted{color:var(--muted)} .small{font-size:12px}
+main{display:grid;grid-template-columns:minmax(300px,520px) minmax(280px,380px);gap:18px;padding:18px 20px;align-items:start;justify-content:center}
+.stage{display:flex;flex-direction:column;align-items:center;gap:10px}
+.plate{background:radial-gradient(ellipse at 50% 35%,#242a38,#12151c 70%);border:1px solid var(--line);
+  border-radius:46% 46% 40% 40% / 30% 30% 42% 42%;padding:26px 28px 34px;box-shadow:0 10px 40px #0008, inset 0 0 40px #0006}
+canvas#mask{display:block;width:100%;max-width:460px;height:auto;aspect-ratio:46/58}
+#viewLabel{text-align:center;min-height:20px}
+.progress{width:100%;max-width:460px}
+.bar{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden}
+#progressBar{height:100%;width:0;background:var(--accent);transition:width .08s}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:14px}
+aside .card:last-child{margin-bottom:0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0}
+dt{color:var(--muted)} dd{margin:0;font-variant-numeric:tabular-nums;word-break:break-word}
+.swatch{display:inline-block;width:11px;height:11px;border-radius:3px;border:1px solid #fff4;vertical-align:-1px;margin-right:6px}
+.slots{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-bottom:8px}
+.slot{position:relative;background:#000;border:2px solid transparent;border-radius:4px;overflow:hidden;aspect-ratio:46/58}
+.slot canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.slot span{position:absolute;left:3px;top:1px;font-size:10px;color:#fff9;text-shadow:0 0 3px #000}
+.slot.empty{background:var(--panel2);border:2px dashed var(--line)}
+.slot.empty canvas{opacity:0}
+.slot.inlist{border-color:#a8832c}
+.slot.current{border-color:#fff}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row input[type=range]{width:46%}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer;font:inherit}
+button:hover{border-color:var(--accent)} button.danger:hover{border-color:var(--err);color:var(--err)}
+.logcard{grid-column:1 / -1;margin-bottom:0}
+.loghead{display:flex;align-items:center;gap:14px}
+.loghead h2{margin:0;flex:1}
+.log{height:300px;overflow:auto;background:#0b0d12;border:1px solid var(--line);border-radius:6px;margin-top:10px;
+  font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:6px 8px}
+.line{white-space:pre-wrap;word-break:break-word}
+.line .t{color:#5d6579;margin-right:8px}
+.line .hx{display:none;color:#5d6579;margin-left:10px}
+.log.showhex .line .hx{display:inline}
+.k-cmd .m{color:var(--cmd)} .k-note .m{color:var(--muted)} .k-pkt .m{color:#5d6579}
+.k-ok .m{color:var(--ok)} .k-warn .m{color:var(--warn)} .k-err .m{color:var(--err)}
+details.assumptions{max-width:940px;margin:0 auto 30px;padding:0 20px;color:var(--muted)}
+details summary{cursor:pointer}
+code{background:var(--panel2);padding:1px 5px;border-radius:4px}
+@media (max-width:860px){main{grid-template-columns:1fr}}

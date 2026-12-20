@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Virtual Mask</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Virtual Mask</h1>
+    <span class="pill" id="pillClient">waiting for client…</span>
+    <span class="pill" id="pillLink">link up</span>
+    <span class="pill warn hidden" id="pillUi">UI lost connection to simulator</span>
+  </header>
+
+  <main>
+    <section class="stage">
+      <div class="plate"><canvas id="mask"></canvas></div>
+      <div id="viewLabel" class="muted">Nothing shown yet. Send a command from your program.</div>
+      <div id="progress" class="progress hidden">
+        <div class="bar"><div id="progressBar"></div></div>
+        <span id="progressText" class="muted"></span>
+      </div>
+    </section>
+
+    <aside>
+      <section class="card">
+        <h2>Mask state</h2>
+        <dl id="stateList"></dl>
+      </section>
+
+      <section class="card">
+        <h2>DIY slots <span class="muted small">(1–20)</span></h2>
+        <div id="slots" class="slots"></div>
+        <div class="muted small">Gold outline = in the current playlist, white = frame on display.</div>
+      </section>
+
+      <section class="card">
+        <h2>Simulation</h2>
+        <label class="row"><span>BLE link</span>
+          <button id="btnLink" type="button">Take link down</button></label>
+        <label class="row"><span>Notification latency <b id="latVal">0</b> ms</span>
+          <input id="latency" type="range" min="0" max="500" step="5" value="0"></label>
+        <label class="row"><span>Random ack loss <b id="dropVal">0</b> %</span>
+          <input id="dropPct" type="range" min="0" max="100" step="1" value="0"></label>
+        <div class="row"><span>Drop the next acknowledgement</span>
+          <button id="btnDrop" type="button">Drop next</button></div>
+        <label class="row"><span>DIY frame interval <b id="frameVal">150</b> ms</span>
+          <input id="frameMs" type="range" min="40" max="1000" step="10" value="150"></label>
+        <label class="row"><span>Text scroll speed ×<b id="scrollVal">1.0</b></span>
+          <input id="scrollScale" type="range" min="0.25" max="4" step="0.05" value="1"></label>
+        <div class="row"><span>Erase slots, text and state</span>
+          <button id="btnReset" type="button" class="danger">Reset mask</button></div>
+      </section>
+    </aside>
+
+    <section class="card logcard">
+      <div class="loghead">
+        <h2>Traffic <span class="muted small">(decrypted by the mask)</span></h2>
+        <label class="small"><input type="checkbox" id="showHex"> raw hex</label>
+        <button id="btnClear" type="button">Clear</button>
+      </div>
+      <div id="log" class="log" role="log"></div>
+    </section>
+  </main>
+
+  <details class="assumptions">
+    <summary>What is exact and what is an assumption?</summary>
+    <p><b>Exact</b> (taken from <code>ble-protocol.md</code> and your own captures in <code>format.txt</code>): AES key and block framing,
+    every command, the DATS → DATSOK → packets/REOK → DATCP → DATCPOK upload handshake, the 16-row bitmap/column-color format,
+    the 46×58 column-major DIY format, PLAY with the second packet for more than 10 slots.</p>
+    <p><b>Assumptions</b> (the documents do not say; compare with your real mask and tune): scroll speed vs. the SPEED byte,
+    DIY frame interval, how FC/BC/M interact, brightness curve, where the 16-row text band sits on the face, text alignment
+    when the text is shorter than the face, and the look of built-in images/animations and the M background images
+    (shown as placeholder patterns).</p>
+  </details>
+
+  <script src="/app.js"></script>
+</body>
+</html>
