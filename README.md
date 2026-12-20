@@ -213,3 +213,7 @@ That sends playlist commands instead of GIF frames during the set. The sequence 
 ## music reaction thing documentation
 - Run djmode "<directory>" <first-slot> to preload PNG/JPEG stills and GIFs into DIY slots, then use dj <asset-name> to switch visuals during the set. 
 - It checks slot capacity before uploading and reports each asset’s slots.
+
+## run virtual mask
+    go run ./cmd/virtualmask     # opens the mask display in your browser
+    go run . -virtual            # your normal program, talking to the virtual mask
