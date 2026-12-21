@@ -1,9 +1,9 @@
 # Virtual mask
 
-A software mask you can test against when the real one isn't with you. Your normal code runs
-unchanged (`SetText`, `photo`, `preload`, `djmode`, `dj`, …): AES encryption, the DATS/REOK/DATCP
-upload handshake and PLAY sequences all go through the real client code, only the Bluetooth radio
-is replaced by a local connection.
+A software mask you can test against when the real one isn't with you. 
+The normal code runs unchanged (`SetText`, `photo`, `preload`, `djmode`, `dj`, …): 
+- AES encryption, the DATS/REOK/DATCP
+- upload handshake and PLAY sequences all go through the real client code, only the Bluetooth radio is replaced by a local connection.
 
 ## Run it
 
