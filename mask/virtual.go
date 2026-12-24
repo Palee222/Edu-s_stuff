@@ -74,7 +74,7 @@ func InitAndConnectVirtual(addr string, MoreLogging bool) error {
 	}
 
 	disconnectVirtual()
-	genralBtChar, uploadBtChar = nil, nil
+	genralBtChar, uploadBtChar, audioBtChar = nil, nil, nil
 
 	base := "http://" + addr
 	ctx, cancel := context.WithCancel(context.Background())
@@ -97,6 +97,7 @@ func InitAndConnectVirtual(addr string, MoreLogging bool) error {
 	client := &http.Client{Timeout: 5 * time.Second}
 	genralBtChar = httpChar{client: client, url: base + "/ble/command"}
 	uploadBtChar = httpChar{client: client, url: base + "/ble/upload"}
+	audioBtChar = httpChar{client: client, url: base + "/ble/audio"}
 
 	//reset state (same as the Bluetooth path)
 	uploadRunning = false
@@ -143,7 +144,7 @@ func readVirtualNotifications(body io.ReadCloser, gen int) {
 	virtualMu.Unlock()
 	if stillCurrent {
 		log.Warn("virtual mask connection closed")
-		genralBtChar, uploadBtChar = nil, nil
+		genralBtChar, uploadBtChar, audioBtChar = nil, nil, nil
 		if uploadRunning {
 			finishUpload(fmt.Errorf("virtual mask disconnected"))
 		}

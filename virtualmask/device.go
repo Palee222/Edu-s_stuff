@@ -89,6 +89,8 @@ type State struct {
 	View       string `json:"view"` // blank | text | diy | builtin-image | builtin-anim
 	BuiltinID  int    `json:"builtinId"`
 	Brightness int    `json:"brightness"`
+	AudioMode  int    `json:"audioMode"`
+	AudioBars  []int  `json:"audioBars"`
 	Mode       int    `json:"mode"`
 	Speed      int    `json:"speed"`
 	ColorOn    bool   `json:"colorOn"`
@@ -147,18 +149,21 @@ type Device struct {
 	mu   sync.Mutex
 	sink Sink
 
-	view       string
-	builtinID  byte
-	brightness byte
-	mode       byte
-	speed      byte
-	colorOn    bool
-	colorMode  byte
-	fc, bc     Color
-	playlist   []byte
-	slots      [DIYSlots + 1][]byte
-	textBitmap []byte
-	textColors []byte
+	view        string
+	builtinID   byte
+	brightness  byte
+	mode        byte
+	speed       byte
+	colorOn     bool
+	colorMode   byte
+	fc, bc      Color
+	playlist    []byte
+	audioMode   byte
+	audioBars   [28]byte
+	audioFrames uint32
+	slots       [DIYSlots + 1][]byte
+	textBitmap  []byte
+	textColors  []byte
 
 	up   *upload
 	cont *playCont
@@ -180,6 +185,7 @@ func (d *Device) resetLocked(clearSlots bool) {
 	d.colorMode = 0
 	d.fc, d.bc = Color{}, Color{}
 	d.playlist = nil
+	d.audioMode, d.audioBars, d.audioFrames = 0, [28]byte{}, 0
 	d.up, d.cont = nil, nil
 	if clearSlots {
 		d.slots = [DIYSlots + 1][]byte{}
@@ -214,9 +220,18 @@ func (d *Device) stateLocked() State {
 	}
 	return State{
 		View: d.view, BuiltinID: int(d.builtinID), Brightness: int(d.brightness),
+		AudioMode: int(d.audioMode), AudioBars: byteBars(d.audioBars),
 		Mode: int(d.mode), Speed: int(d.speed), ColorOn: d.colorOn, ColorMode: int(d.colorMode),
 		FC: d.fc, BC: d.bc, Playlist: pl, SlotsUsed: used, TextCols: len(d.textBitmap) / 2,
 	}
+}
+
+func byteBars(values [28]byte) []int {
+	bars := make([]int, len(values))
+	for i, value := range values {
+		bars[i] = int(value)
+	}
+	return bars
 }
 
 func (d *Device) textLocked() TextPayload {
@@ -337,6 +352,34 @@ func (d *Device) WriteCommand(data []byte) {
 	plain := Decrypt(data)
 	for off := 0; off < len(plain); off += 16 {
 		d.handleBlock(plain[off : off+16])
+	}
+}
+
+// WriteAudio handles one encrypted audio-visualizer frame from the BLE client.
+func (d *Device) WriteAudio(data []byte) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if len(data) != 16 {
+		d.log("warn", hex.EncodeToString(data), "audio frame must be one 16-byte AES block")
+		return
+	}
+	frame := Decrypt(data)
+	if frame[0] != 15 || frame[1] > 4 {
+		d.log("warn", hex.EncodeToString(data), "invalid audio frame header (length %d, mode %d)", frame[0], frame[1])
+		return
+	}
+	d.audioMode = frame[1]
+	for i := range d.audioBars {
+		value := frame[2+i/2]
+		if i%2 == 0 {
+			d.audioBars[i] = value >> 4
+		} else {
+			d.audioBars[i] = value & 0x0f
+		}
+	}
+	d.audioFrames++
+	if d.audioFrames == 1 || d.audioFrames%10 == 0 {
+		d.emitState()
 	}
 }
 

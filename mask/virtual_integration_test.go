@@ -65,6 +65,24 @@ func TestVirtualMaskSimpleCommands(t *testing.T) {
 	}
 }
 
+func TestVirtualMaskAudioVisualization(t *testing.T) {
+	dev := startVirtualMask(t).Device()
+	if !AudioVisualizationAvailable() {
+		t.Fatal("virtual mask should expose the audio visualization endpoint")
+	}
+
+	var levels [28]byte
+	levels[0], levels[27] = 3, 14
+	if err := SendAudioVisualization(4, levels); err != nil {
+		t.Fatalf("SendAudioVisualization: %v", err)
+	}
+
+	state := dev.State()
+	if state.AudioMode != 4 || state.AudioBars[0] != 3 || state.AudioBars[27] != 14 {
+		t.Errorf("audio visualization frame was not applied: mode=%d bars=%v", state.AudioMode, state.AudioBars)
+	}
+}
+
 func TestVirtualMaskTextAndPhotoUpload(t *testing.T) {
 	dev := startVirtualMask(t).Device()
 

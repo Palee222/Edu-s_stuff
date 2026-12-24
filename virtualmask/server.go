@@ -187,6 +187,7 @@ func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ble/command", s.handleWrite(func(b []byte) { s.dev.WriteCommand(b) }))
 	mux.HandleFunc("/ble/upload", s.handleWrite(func(b []byte) { s.dev.WriteUpload(b) }))
+	mux.HandleFunc("/ble/audio", s.handleWrite(func(b []byte) { s.dev.WriteAudio(b) }))
 	mux.HandleFunc("/ble/notify", s.handleNotify)
 	mux.HandleFunc("/events", s.handleEvents)
 	mux.HandleFunc("/api/settings", s.handleSettings)

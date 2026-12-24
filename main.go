@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"image"
@@ -69,9 +70,32 @@ func main() {
 
 func doDemoControlLoop() {
 	var djMode djMediaMode
+	var musicCancel context.CancelFunc
+	var musicDone chan error
+
+	stopMusic := func() {
+		if musicCancel == nil {
+			return
+		}
+		musicCancel()
+		if err := <-musicDone; err == nil {
+			log.Info("Music visualization stopped")
+		}
+		musicCancel, musicDone = nil, nil
+	}
 
 	//simple cmd struct
 	for {
+		if musicDone != nil {
+			select {
+			case err := <-musicDone:
+				if err == nil {
+					log.Info("Music visualization stopped")
+				}
+				musicCancel, musicDone = nil, nil
+			default:
+			}
+		}
 		log.Info("Input cmd please:")
 		reader := bufio.NewReader(os.Stdin)
 		cmd, _ := reader.ReadString('\n')
@@ -82,6 +106,7 @@ func doDemoControlLoop() {
 
 		switch cmdSplit[0] {
 		case "connect":
+			stopMusic()
 			err := connectToMask()
 			if err != nil {
 				log.Fatalf("Init failed with error %v", err)
@@ -288,6 +313,39 @@ func doDemoControlLoop() {
 				log.Errorf("Select DJ media: %v", err)
 			}
 
+		case "music":
+			if len(cmdSplit) == 2 && cmdSplit[1] == "stop" {
+				if musicCancel == nil {
+					log.Warn("music visualization is not running")
+					continue
+				}
+				stopMusic()
+				continue
+			}
+			if len(cmdSplit) != 2 {
+				log.Warn("command usage: music <mode 0-4> or music stop")
+				continue
+			}
+			mode, err := strconv.ParseUint(cmdSplit[1], 10, 8)
+			if err != nil || mode > 4 {
+				log.Warn("music mode must be a number from 0 to 4")
+				continue
+			}
+			if musicCancel != nil {
+				log.Warn("music visualization is already running; use `music stop` first")
+				continue
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			musicCancel = cancel
+			musicDone = make(chan error, 1)
+			go func(done chan<- error) {
+				err := runMusicVisualizer(ctx, byte(mode))
+				if err != nil {
+					log.Errorf("Music visualization stopped: %v", err)
+				}
+				done <- err
+			}(musicDone)
+
 		case "clearphoto":
 			if err := mask.ClearImage(); err != nil {
 				log.Errorf("Clear photo: %v", err)
@@ -306,6 +364,7 @@ func doDemoControlLoop() {
 			}
 
 		case "exit":
+			stopMusic()
 			mask.Shutdown()
 			os.Exit(0)
 

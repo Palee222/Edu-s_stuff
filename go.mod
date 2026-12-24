@@ -4,6 +4,7 @@ go 1.18
 
 require (
 	github.com/flopp/go-findfont v0.1.0
+	github.com/gen2brain/malgo v0.10.29
 	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0
 	github.com/icza/gox v0.0.0-20230117093757-93f961aa2755
 	tinygo.org/x/bluetooth v0.6.0

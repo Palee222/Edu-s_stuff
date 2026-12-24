@@ -40,6 +40,7 @@ type charWriter interface {
 var genralBtChar charWriter
 var uploadNotificationBtChar *bluetooth.DeviceCharacteristic
 var uploadBtChar charWriter
+var audioBtChar charWriter
 
 const btMaxPacketSize int = 100 //packets above this size are not accepted by the mask, relevant for text upload
 const btPaddedPacketSize byte = 16
@@ -74,7 +75,7 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 
 	// Forget any earlier (real or virtual) connection before starting a new one.
 	disconnectVirtual()
-	genralBtChar, uploadBtChar = nil, nil
+	genralBtChar, uploadBtChar, audioBtChar = nil, nil, nil
 
 	// Enable BLE interface.
 	must("enable BLE stack", adapter.Enable())
@@ -130,6 +131,8 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 	must("ParseUUID", err)
 	uploadUUID, err := bluetooth.ParseUUID("d44bc439-abfd-45a2-b575-92541612960a")
 	must("ParseUUID", err)
+	audioUUID, err := bluetooth.ParseUUID("d44bc439-abfd-45a2-b575-92541612960b")
+	must("ParseUUID", err)
 
 	chars, err := maskService.DiscoverCharacteristics(nil)
 	if err != nil {
@@ -149,6 +152,8 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 
 		} else if dc.UUID().String() == uploadUUID.String() {
 			uploadBtChar = dc
+		} else if dc.UUID().String() == audioUUID.String() {
+			audioBtChar = dc
 		}
 	}
 
@@ -170,6 +175,11 @@ func InitAndConnect(MoreLogging bool) (retErr error) {
 	playAckChan = nil
 	playAckMu.Unlock()
 	return nil
+}
+
+// AudioVisualizationAvailable reports whether the connected mask exposes its audio endpoint.
+func AudioVisualizationAvailable() bool {
+	return audioBtChar != nil
 }
 
 // disconnects the bt device

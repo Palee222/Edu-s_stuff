@@ -10,9 +10,9 @@
 1. even connect it to other software, like touchdesigner
 - What can’t currently be tested on the mask
   - go run . -draw -text "TEST" renders text locally but does not connect to or display on the mask. 
-  - AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, microphone rhythm input, gesture control, and live GIF-frame streaming are not implemented, so there are no physical-mask test cases for those features yet.
-2. microphone rythm option (according to user manual)
-  - it can recognize other external sounds to control the lighting effect of the mask
+  - AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, gesture control, and live GIF-frame streaming are not implemented, so there are no physical-mask test cases for those features yet.
+2. microphone rhythm option (according to user manual)
+  - implemented as `music <mode>` using the computer's default microphone and the mask's built-in audio visualizer
 3. gesture settings (info from user manual)
   - switch animations through gesture sensing
   - set switch of the gesture to change the face, content to be played, way of loop playback
@@ -55,6 +55,18 @@ To start up and make it connect to mask
 | `animation <path> <first-slot>` | Preloads GIF frames into consecutive DIY slots, then plays them. Choose a free slot range; those slots are overwritten. |
 | `djmode <directory> <first-slot>` | Preloads PNG, JPEG, and GIF files from a directory into consecutive DIY slots for performance-time selection. |
 | `dj <asset-name>` | Shows a preloaded DJ item by its filename without the extension; quote names containing spaces. |
+| `music <mode>` | Uses the default microphone to drive the mask's built-in audio visualizer (modes 0–4). |
+| `music stop` | Stops microphone capture and audio-reactive output. |
+
+### Music-reactive visualization
+
+Connect to a mask that supports audio visualization, then enter `music <mode>` to
+capture microphone audio and send live frequency-level frames to the mask. Choose
+mode 0–4 to select the mask's built-in visualization style; the available styles
+are described in [ble-protocol.md](./ble-protocol.md). The operating system may ask
+for microphone permission. Run `music stop` to release the microphone and stop
+sending frames. This uses the mask's audio BLE characteristic and does not change
+the current image, text, or DJ media commands.
 
 ### Display modes
 

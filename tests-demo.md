@@ -95,6 +95,6 @@ Verify the copy is gone and the original remains. The standalone option `go run 
 
 ### What can’t currently be tested on the mask
 
-`go run . -draw -text "TEST"` renders text locally but does not connect to or display on the mask. AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, microphone rhythm input, gesture control, and live GIF-frame streaming are not implemented, so there are no physical-mask test cases for those features yet.
+`go run . -draw -text "TEST"` renders text locally but does not connect to or display on the mask. AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, gesture control, and live GIF-frame streaming are not implemented. Microphone capture and audio-frame encoding are available with `music <mode>`, but have not been tested with a physical mask.
 
 for photo_01 I get the smiley only to the corner of the mask. I would like it on the middle. Also, an X and an ok handsign flashes up in 10 second intervals. Then the mask glitches and puts on different pre uploaded photos.
