@@ -56,7 +56,8 @@ To start up and make it connect to mask
 | `djmode <directory> <first-slot>` | Preloads PNG, JPEG, and GIF files from a directory into consecutive DIY slots for performance-time selection. |
 | `dj <asset-name>` | Shows a preloaded DJ item by its filename without the extension; quote names containing spaces. |
 | `music <mode>` | Uses the default microphone to drive the mask's built-in audio visualizer (modes 0–4). |
-| `music stop` | Stops microphone capture and audio-reactive output. |
+| `music beat <slot> <slot> [slot...]` | Starts on the first preloaded DIY slot, then advances to the next slot on each detected bass beat. |
+| `music stop` | Stops microphone capture and audio-reactive playback. |
 
 ### Music-reactive visualization
 
@@ -67,6 +68,16 @@ are described in [ble-protocol.md](./ble-protocol.md). The operating system may 
 for microphone permission. Run `music stop` to release the microphone and stop
 sending frames. This uses the mask's audio BLE characteristic and does not change
 the current image, text, or DJ media commands.
+
+The built-in 28-band music visualizer is distinct from uploaded content; it
+cannot play uploaded photos or GIFs. To switch preloaded DIY frames on detected
+bass onsets instead, use `music beat` with at least two valid DIY slots, for
+example `music beat 1 2 3 4`. The first slot is displayed immediately, and
+subsequent detected beats advance through the list and loop back to its start.
+These slots must already be uploaded (for example, using `preload` or `djmode`).
+Beat detection runs on the computer's default microphone and switches the mask
+to one DIY slot at a time; it does not send GIF frames in real time. Use
+`music stop` to stop either microphone-driven mode.
 
 ### Display modes
 
@@ -229,3 +240,8 @@ That sends playlist commands instead of GIF frames during the set. The sequence 
 ## run virtual mask
     go run ./cmd/virtualmask     # opens the mask display in your browser
     go run . -virtual            # your normal program, talking to the virtual mask
+
+Then run `music <0-4>` and play a tone or music near the computer microphone. The browser should
+show 28 live frequency bands; use `music stop` to stop capture. Visual patterns and sensitivity are
+still assumptions that need comparison with the physical mask. Automated coverage is available with
+`go test ./...`.

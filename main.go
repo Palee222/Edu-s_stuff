@@ -83,6 +83,18 @@ func doDemoControlLoop() {
 		}
 		musicCancel, musicDone = nil, nil
 	}
+	startMusic := func(run func(context.Context) error) {
+		ctx, cancel := context.WithCancel(context.Background())
+		musicCancel = cancel
+		musicDone = make(chan error, 1)
+		go func(done chan<- error) {
+			err := run(ctx)
+			if err != nil {
+				log.Errorf("Music mode stopped: %v", err)
+			}
+			done <- err
+		}(musicDone)
+	}
 
 	//simple cmd struct
 	for {
@@ -322,8 +334,27 @@ func doDemoControlLoop() {
 				stopMusic()
 				continue
 			}
+			if len(cmdSplit) >= 2 && cmdSplit[1] == "beat" {
+				if musicCancel != nil {
+					log.Warn("music mode is already running; use `music stop` first")
+					continue
+				}
+				slots, err := commandDIYSlots("playseq " + strings.Join(cmdSplit[2:], " "))
+				if err != nil {
+					log.Errorf("Beat-driven playback: %v (usage: music beat <slot> <slot> [slot...])", err)
+					continue
+				}
+				if err := validateBeatSlots(slots); err != nil {
+					log.Errorf("Beat-driven playback: %v", err)
+					continue
+				}
+				startMusic(func(ctx context.Context) error {
+					return runBeatFrameSwitcher(ctx, slots)
+				})
+				continue
+			}
 			if len(cmdSplit) != 2 {
-				log.Warn("command usage: music <mode 0-4> or music stop")
+				log.Warn("command usage: music <mode 0-4>, music beat <slot> <slot> [slot...], or music stop")
 				continue
 			}
 			mode, err := strconv.ParseUint(cmdSplit[1], 10, 8)
@@ -335,16 +366,9 @@ func doDemoControlLoop() {
 				log.Warn("music visualization is already running; use `music stop` first")
 				continue
 			}
-			ctx, cancel := context.WithCancel(context.Background())
-			musicCancel = cancel
-			musicDone = make(chan error, 1)
-			go func(done chan<- error) {
-				err := runMusicVisualizer(ctx, byte(mode))
-				if err != nil {
-					log.Errorf("Music visualization stopped: %v", err)
-				}
-				done <- err
-			}(musicDone)
+			startMusic(func(ctx context.Context) error {
+				return runMusicVisualizer(ctx, byte(mode))
+			})
 
 		case "clearphoto":
 			if err := mask.ClearImage(); err != nil {

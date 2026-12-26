@@ -30,6 +30,9 @@ against the virtual mask, and replays of real packets captured from your mask in
 * **Traffic**: every command decrypted and explained, upload progress, and warnings when your code
   does something the real mask would reject or mishandle (bad slot, wrong image size, out-of-order
   packet, empty slot in PLAY, brightness > 128, …). Tick "raw hex" to see the decrypted bytes.
+* **Music reactability**: `music <0-4>` sends 28 frequency-band levels to the virtual device. The
+  browser renders each frame over the mask face and reports the active mode and band count in
+  “Mask state”.
 * **Simulation**: take the BLE link down, add latency, drop acknowledgements (randomly or "drop the
   next one") to test your timeouts and error handling.
 

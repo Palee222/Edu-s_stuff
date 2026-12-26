@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/GoneUp/mask-go/mask"
 	"github.com/gen2brain/malgo"
@@ -25,6 +26,72 @@ func runMusicVisualizer(ctx context.Context, mode byte) (retErr error) {
 		return fmt.Errorf("the connected mask does not expose the audio visualization characteristic")
 	}
 
+	log.Infof("Music visualization active (mode %d); use `music stop` to stop", mode)
+	pending := make([]float32, 0, musicFrameSize*2)
+	if err := captureMicrophone(ctx, func(samples []float32) error {
+		pending = append(pending, samples...)
+		for len(pending) >= musicFrameSize {
+			levels := analyzeAudioSamples(pending[:musicFrameSize])
+			if err := mask.SendAudioVisualization(mode, levels); err != nil {
+				return fmt.Errorf("send audio visualization frame: %w", err)
+			}
+			pending = pending[musicFrameSize:]
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	var silence [musicBandCount]byte
+	if err := mask.SendAudioVisualization(mode, silence); err != nil {
+		return fmt.Errorf("clear audio visualization frame: %w", err)
+	}
+	return nil
+}
+
+func runBeatFrameSwitcher(ctx context.Context, slots []byte) error {
+	if !mask.IsConnected() {
+		return fmt.Errorf("connect to a mask before starting beat-driven DIY playback")
+	}
+	if err := validateBeatSlots(slots); err != nil {
+		return err
+	}
+	if err := mask.SetDIYImage(slots[0]); err != nil {
+		return fmt.Errorf("display initial DIY frame %d: %w", slots[0], err)
+	}
+
+	log.Infof("Beat-driven DIY playback active for slots %v; use `music stop` to stop", slots)
+	detector := beatDetector{}
+	pending := make([]float32, 0, musicFrameSize*2)
+	current := 0
+	return captureMicrophone(ctx, func(samples []float32) error {
+		pending = append(pending, samples...)
+		for len(pending) >= musicFrameSize {
+			if detector.detect(pending[:musicFrameSize]) {
+				current = (current + 1) % len(slots)
+				if err := mask.SetDIYImage(slots[current]); err != nil {
+					return fmt.Errorf("switch to DIY frame %d: %w", slots[current], err)
+				}
+			}
+			pending = pending[musicFrameSize:]
+		}
+		return nil
+	})
+}
+
+func validateBeatSlots(slots []byte) error {
+	if len(slots) < 2 || len(slots) > djDIYSlotCount {
+		return fmt.Errorf("beat playback requires between 2 and %d DIY slots", djDIYSlotCount)
+	}
+	for _, slot := range slots {
+		if slot == 0 || slot > djDIYSlotCount {
+			return fmt.Errorf("DIY slots must be between 1 and %d", djDIYSlotCount)
+		}
+	}
+	return nil
+}
+
+func captureMicrophone(ctx context.Context, onSamples func([]float32) error) (retErr error) {
 	audioContext, err := malgo.InitContext(nil, malgo.ContextConfig{}, func(message string) {
 		log.Debugf("audio: %s", message)
 	})
@@ -68,23 +135,63 @@ func runMusicVisualizer(ctx context.Context, mode byte) (retErr error) {
 		return fmt.Errorf("start microphone: %w", err)
 	}
 
-	log.Infof("Music visualization active (mode %d); use `music stop` to stop", mode)
-	pending := make([]float32, 0, musicFrameSize*2)
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
 		case samples := <-sampleChunks:
-			pending = append(pending, samples...)
-			for len(pending) >= musicFrameSize {
-				levels := analyzeAudioSamples(pending[:musicFrameSize])
-				if err := mask.SendAudioVisualization(mode, levels); err != nil {
-					return fmt.Errorf("send audio visualization frame: %w", err)
-				}
-				pending = pending[musicFrameSize:]
+			if err := onSamples(samples); err != nil {
+				return err
 			}
 		}
 	}
+}
+
+type beatDetector struct {
+	initialized  bool
+	baseline     float64
+	lowpass      float64
+	elapsed      time.Duration
+	lastBeat     time.Duration
+	aboveTrigger bool
+}
+
+func (d *beatDetector) detect(samples []float32) bool {
+	if len(samples) == 0 {
+		return false
+	}
+
+	const lowpassAlpha = 0.979
+	sumSquares := 0.0
+	for _, sample := range samples {
+		d.lowpass = lowpassAlpha*d.lowpass + (1-lowpassAlpha)*float64(sample)
+		sumSquares += d.lowpass * d.lowpass
+	}
+	energy := math.Sqrt(sumSquares / float64(len(samples)))
+	d.elapsed += time.Duration(float64(time.Second) * float64(len(samples)) / musicSampleRate)
+	if !d.initialized {
+		d.initialized = true
+		d.baseline = energy
+		d.lastBeat = d.elapsed - 200*time.Millisecond
+		return false
+	}
+
+	const (
+		minimumEnergy = 0.01
+		triggerRatio  = 1.5
+		refractory    = 200 * time.Millisecond
+	)
+	threshold := math.Max(minimumEnergy, d.baseline*triggerRatio)
+	triggered := energy > threshold
+	beat := triggered && !d.aboveTrigger && d.elapsed-d.lastBeat >= refractory
+	if beat {
+		d.lastBeat = d.elapsed
+	}
+	d.aboveTrigger = triggered
+	if !triggered {
+		d.baseline += 0.02 * (energy - d.baseline)
+	}
+	return beat
 }
 
 func analyzeAudioSamples(samples []float32) [musicBandCount]byte {

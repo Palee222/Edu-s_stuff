@@ -11,7 +11,7 @@ const scrollColsPerSec = speed => 4 + speed * 0.25;       // SPEED byte -> colum
 const brightnessFactor = b => 0.15 + 0.85 * Math.min(b, 128) / 128; // LIGHT byte -> intensity (assumed)
 
 // ---------------------------------------------------------------- state
-let state = { view: 'blank', builtinId: 0, brightness: 100, mode: 1, speed: 0, colorOn: false, colorMode: 0,
+let state = { view: 'blank', builtinId: 0, brightness: 100, audioMode: 0, audioBars: [], mode: 1, speed: 0, colorOn: false, colorMode: 0,
               fc: {on: false, r: 0, g: 0, b: 0}, bc: {on: false, r: 0, g: 0, b: 0}, playlist: [], slotsUsed: [], textCols: 0 };
 let settings = { linkUp: true, latencyMs: 0, dropPercent: 0, dropNext: 0, clientConnected: false };
 let text = { cols: 0, bitmap: new Uint8Array(0), colors: new Uint8Array(0) };
@@ -118,13 +118,51 @@ function renderBuiltin(t, anim) {
   }
 }
 
+function renderAudio(t) {
+  if (!state.audioBars || state.audioBars.length !== 28) return false;
+  const active = state.audioBars.some(level => level > 0);
+  if (!active) return false;
+
+  for (let i = 0; i < 28; i++) {
+    const level = Math.max(0, Math.min(15, state.audioBars[i] || 0));
+    const bandHeight = Math.round(level / 15 * (H - 8));
+    const left = Math.floor(i * W / 28);
+    const right = Math.floor((i + 1) * W / 28);
+    const hue = state.audioMode * 72 + i * 360 / 28;
+    const c = state.audioMode === 4
+      ? hsv(hue + t / 40, 1, 0.85)
+      : hsv(hue, 1, 0.7 + level / 50);
+
+    let top = H - 4 - bandHeight;
+    let bottom = H - 4;
+    if (state.audioMode === 1) {
+      top = Math.floor(H / 2 - bandHeight / 2);
+      bottom = top + bandHeight;
+    }
+    for (let x = left; x < right; x++) {
+      for (let y = top; y < bottom; y++) {
+        if (state.audioMode === 2) {
+          if ((x + y + Math.floor(t / 100)) % 3 === 0) continue;
+        } else if (state.audioMode === 3) {
+          const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t / 180 + i));
+          if (level > 0 && y < bottom - bandHeight * pulse) continue;
+        }
+        setPx(x, y, c);
+      }
+    }
+  }
+  return true;
+}
+
 function draw(t) {
   fb.fill(0);
   if (state.view !== 'diy') currentSlot = 0;
-  if (state.view === 'text') renderText(t);
-  else if (state.view === 'diy') renderDIY(t);
-  else if (state.view === 'builtin-image') renderBuiltin(t, false);
-  else if (state.view === 'builtin-anim') renderBuiltin(t, true);
+  if (!renderAudio(t)) {
+    if (state.view === 'text') renderText(t);
+    else if (state.view === 'diy') renderDIY(t);
+    else if (state.view === 'builtin-image') renderBuiltin(t, false);
+    else if (state.view === 'builtin-anim') renderBuiltin(t, true);
+  }
 
   const k = brightnessFactor(state.brightness);
   ctx.clearRect(0, 0, W * PITCH, H * PITCH);
@@ -201,6 +239,7 @@ function updatePanels() {
     ['Brightness', s.brightness], ['Text mode', `${s.mode} · ${MODE_NAMES[s.mode] || 'undefined'}`], ['Text speed', s.speed],
     ['Effect (M)', s.colorOn ? `${s.colorMode} · ${COLOR_NAMES[s.colorMode]}` : 'off'],
     ['Text colour (FC)', colorCell(s.fc)], ['Background (BG/BC)', colorCell(s.bc)],
+    ['Audio visualizer', s.audioBars && s.audioBars.some(level => level > 0) ? `mode ${s.audioMode} · ${s.audioBars.filter(level => level > 0).length} active bands` : 'inactive'],
     ['Slots used', s.slotsUsed.map((u, i) => u ? i + 1 : null).filter(Boolean).join(', ') || 'none'],
   ];
   const dl = $('stateList'); dl.replaceChildren();

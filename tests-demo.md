@@ -93,6 +93,28 @@ removephoto "<path-to-the-disposable-copy>"
 
 Verify the copy is gone and the original remains. The standalone option `go run . -remove-photo "<path-to-the-disposable-copy>"` is also local-only and does not connect to the mask.
 
+### 8. Test music reactability on the virtual mask
+
+Terminal 1 starts the virtual mask UI:
+
+```sh
+go run ./cmd/virtualmask
+```
+
+Terminal 2 connects the normal program to the virtual mask:
+
+```sh
+go run . -virtual
+```
+
+Enter `music 0` through `music 4` while playing speech or a tone near the computer microphone.
+The browser should show changing frequency bands for each mode and report the active mode in
+**Mask state**. Enter `music stop` and confirm the bands disappear.
+
+Automated Go coverage checks silence, a 440 Hz tone, AES packet encoding, virtual-device state,
+and the virtual HTTP client. Visual sensitivity and mode appearance still need comparison with
+the physical mask.
+
 ### What can’t currently be tested on the mask
 
 `go run . -draw -text "TEST"` renders text locally but does not connect to or display on the mask. AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, gesture control, and live GIF-frame streaming are not implemented. Microphone capture and audio-frame encoding are available with `music <mode>`, but have not been tested with a physical mask.
