@@ -79,6 +79,15 @@ Beat detection runs on the computer's default microphone and switches the mask
 to one DIY slot at a time; it does not send GIF frames in real time. Use
 `music stop` to stop either microphone-driven mode.
 
+Modes for music:
+| Mode | Behavior |
+|---|---|
+| `0` | Vertical bars: Red in the middle, fading through green and blue to purple at the sides |
+| `1` | Vertical bars: Similar color fade, arranged from the middle toward the top and bottom; all bands are used. |
+| `2` | Vertical bars: Turquoise in the middle, fading through blue, magenta, and red to yellow at the sides. |
+| `3` | Vertical bars: Mode 2’s colors reversed, arranged toward the top and bottom. |
+| `4` | Horizontal bars: Light purple in the middle, fading through blues and turquoise to green at the top and bottom. Values above 0xC display as off. |
+
 ### Display modes
 
 Enter `mode <number>` at the program prompt:

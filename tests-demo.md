@@ -120,3 +120,24 @@ the physical mask.
 `go run . -draw -text "TEST"` renders text locally but does not connect to or display on the mask. AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, gesture control, and live GIF-frame streaming are not implemented. Microphone capture and audio-frame encoding are available with `music <mode>`, but have not been tested with a physical mask.
 
 for photo_01 I get the smiley only to the corner of the mask. I would like it on the middle. Also, an X and an ok handsign flashes up in 10 second intervals. Then the mask glitches and puts on different pre uploaded photos.
+
+## music test
+Beat-driven DIY frame test checklist
+1. Prepare the mask
+ Connect the mask and confirm it is powered on.
+ Prepare a folder containing two or three distinct still images so frame changes are easy to see.
+ Start the program with go run . and wait for it to connect.
+ Load the images into DIY slots, for example:
+djmode "/path/to/test-images" 1
+With exactly two still images, they should be assigned to slots 1 and 2.
+ Verify each image displays using diy 1 and diy 2.
+2. Check beat switching
+ Enter music beat 1 2 (or include more loaded slots).
+ Confirm slot 1 appears immediately.
+ Play music with a clear bass beat near the computer’s default microphone. Confirm the display advances to slot 2, then cycles back to slot 1 on a later beat.
+ Pause the music. The display should stop advancing; silence should not cause repeated changes.
+ Try a treble-heavy sound with little bass. It should generally trigger less reliably than clear bass hits.
+ Enter music stop. Confirm switching stops, then try music beat 1 2 again to verify capture can restart.
+3. Check the built-in visualizer separately
+ Try music 0, then music stop; repeat for modes 1 through 4.
+ On a physical mask, mode 4 should render horizontal bars. The built-in visualizer is separate from uploaded DIY images and does not play photos or GIFs
