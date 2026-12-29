@@ -51,6 +51,54 @@ func TestValidateBeatSlots(t *testing.T) {
 	}
 }
 
+func TestCommandMusicSlots(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want []byte
+	}{
+		{name: "valid slots", args: []string{"1", "2", "20"}, want: []byte{1, 2, 20}},
+		{name: "too few slots", args: []string{"1"}},
+		{name: "invalid slot", args: []string{"1", "21"}},
+		{name: "invalid number", args: []string{"1", "two"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := commandMusicSlots(tt.args)
+			if tt.want == nil {
+				if err == nil {
+					t.Fatalf("commandMusicSlots(%v) error = nil, want an error", tt.args)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("commandMusicSlots(%v) error = %v, want nil", tt.args, err)
+			}
+			if len(got) != len(tt.want) {
+				t.Fatalf("commandMusicSlots(%v) = %v, want %v", tt.args, got, tt.want)
+			}
+			for i := range got {
+				if got[i] != tt.want[i] {
+					t.Fatalf("commandMusicSlots(%v) = %v, want %v", tt.args, got, tt.want)
+				}
+			}
+		})
+	}
+}
+
+func TestParseMusicEffect(t *testing.T) {
+	for _, value := range []string{"0", "4"} {
+		if _, err := parseMusicEffect(value); err != nil {
+			t.Errorf("parseMusicEffect(%q) error = %v, want nil", value, err)
+		}
+	}
+	for _, value := range []string{"-1", "5", "invalid"} {
+		if _, err := parseMusicEffect(value); err == nil {
+			t.Errorf("parseMusicEffect(%q) error = nil, want an error", value)
+		}
+	}
+}
+
 func TestAnalyzeAudioSamples(t *testing.T) {
 	silence := make([]float32, musicFrameSize)
 	for i, level := range analyzeAudioSamples(silence) {

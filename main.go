@@ -72,6 +72,8 @@ func doDemoControlLoop() {
 	var djMode djMediaMode
 	var musicCancel context.CancelFunc
 	var musicDone chan error
+	var musicEffect byte
+	var musicSlots []byte
 
 	stopMusic := func() {
 		if musicCancel == nil {
@@ -334,18 +336,68 @@ func doDemoControlLoop() {
 				stopMusic()
 				continue
 			}
+			if len(cmdSplit) == 3 && cmdSplit[1] == "effect" {
+				if musicCancel != nil {
+					log.Warn("stop the active music mode before changing its rhythm effect")
+					continue
+				}
+				effect, err := parseMusicEffect(cmdSplit[2])
+				if err != nil {
+					log.Warn(err)
+					continue
+				}
+				musicEffect = effect
+				log.Infof("Music rhythm effect set to %d", musicEffect)
+				continue
+			}
+			if len(cmdSplit) >= 2 && cmdSplit[1] == "list" {
+				if musicCancel != nil {
+					log.Warn("stop the active music mode before changing the music list")
+					continue
+				}
+				slots, err := commandMusicSlots(cmdSplit[2:])
+				if err != nil {
+					log.Errorf("Music list: %v (usage: music list <slot> <slot> [slot...])", err)
+					continue
+				}
+				musicSlots = append(musicSlots[:0], slots...)
+				log.Infof("Music list selected: %v", musicSlots)
+				continue
+			}
+			if len(cmdSplit) == 2 && cmdSplit[1] == "rhythm" {
+				if musicCancel != nil {
+					log.Warn("music mode is already running; use `music stop` first")
+					continue
+				}
+				effect := musicEffect
+				startMusic(func(ctx context.Context) error {
+					return runMusicVisualizer(ctx, effect)
+				})
+				continue
+			}
+			if len(cmdSplit) == 2 && cmdSplit[1] == "microphone" {
+				if musicCancel != nil {
+					log.Warn("music mode is already running; use `music stop` first")
+					continue
+				}
+				if len(musicSlots) == 0 {
+					log.Warn("select a music list first with `music list <slot> <slot> [slot...]`")
+					continue
+				}
+				slots := append([]byte(nil), musicSlots...)
+				startMusic(func(ctx context.Context) error {
+					return runBeatFrameSwitcher(ctx, slots)
+				})
+				continue
+			}
 			if len(cmdSplit) >= 2 && cmdSplit[1] == "beat" {
 				if musicCancel != nil {
 					log.Warn("music mode is already running; use `music stop` first")
 					continue
 				}
-				slots, err := commandDIYSlots("playseq " + strings.Join(cmdSplit[2:], " "))
+				slots, err := commandMusicSlots(cmdSplit[2:])
 				if err != nil {
 					log.Errorf("Beat-driven playback: %v (usage: music beat <slot> <slot> [slot...])", err)
-					continue
-				}
-				if err := validateBeatSlots(slots); err != nil {
-					log.Errorf("Beat-driven playback: %v", err)
 					continue
 				}
 				startMusic(func(ctx context.Context) error {
@@ -354,7 +406,7 @@ func doDemoControlLoop() {
 				continue
 			}
 			if len(cmdSplit) != 2 {
-				log.Warn("command usage: music <mode 0-4>, music beat <slot> <slot> [slot...], or music stop")
+				log.Warn("command usage: music effect <0-4>, music rhythm, music list <slot> <slot> [slot...], music microphone, music <mode 0-4>, music beat <slot> <slot> [slot...], or music stop")
 				continue
 			}
 			mode, err := strconv.ParseUint(cmdSplit[1], 10, 8)

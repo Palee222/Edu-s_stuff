@@ -5,6 +5,8 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/GoneUp/mask-go/mask"
@@ -17,6 +19,14 @@ const (
 	musicFrameSize  = 2048
 	musicBandCount  = 28
 )
+
+func parseMusicEffect(value string) (byte, error) {
+	effect, err := strconv.ParseUint(value, 10, 8)
+	if err != nil || effect > 4 {
+		return 0, fmt.Errorf("music effect must be a number from 0 to 4")
+	}
+	return byte(effect), nil
+}
 
 func runMusicVisualizer(ctx context.Context, mode byte) (retErr error) {
 	if !mask.IsConnected() {
@@ -89,6 +99,17 @@ func validateBeatSlots(slots []byte) error {
 		}
 	}
 	return nil
+}
+
+func commandMusicSlots(args []string) ([]byte, error) {
+	slots, err := commandDIYSlots("playseq " + strings.Join(args, " "))
+	if err != nil {
+		return nil, err
+	}
+	if err := validateBeatSlots(slots); err != nil {
+		return nil, err
+	}
+	return slots, nil
 }
 
 func captureMicrophone(ctx context.Context, onSamples func([]float32) error) (retErr error) {

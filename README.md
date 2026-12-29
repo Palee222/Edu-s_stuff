@@ -4,18 +4,12 @@
   - for gifs you have to pre upload it to 20 slots
   - live upload would need to be solved in the masks firmware
 - text output also
+- music reactability
 
-
-**Todo:**  
-1. even connect it to other software, like touchdesigner
 - What can’t currently be tested on the mask
   - go run . -draw -text "TEST" renders text locally but does not connect to or display on the mask. 
   - AES helpers and some drawing logic also have no dedicated automated tests. TouchDesigner/external live control, gesture control, and live GIF-frame streaming are not implemented, so there are no physical-mask test cases for those features yet.
-2. microphone rhythm option (according to user manual)
-  - implemented as `music <mode>` using the computer's default microphone and the mask's built-in audio visualizer
-3. gesture settings (info from user manual)
-  - switch animations through gesture sensing
-  - set switch of the gesture to change the face, content to be played, way of loop playback
+
 
 User manual for the app:
 - https://manuals.plus/m/13187a437a6b36ff2323073bfb60be0d47040885a6fa76b567a4482a42f3cf41
@@ -57,6 +51,10 @@ To start up and make it connect to mask
 | `dj <asset-name>` | Shows a preloaded DJ item by its filename without the extension; quote names containing spaces. |
 | `music <mode>` | Uses the default microphone to drive the mask's built-in audio visualizer (modes 0–4). |
 | `music beat <slot> <slot> [slot...]` | Starts on the first preloaded DIY slot, then advances to the next slot on each detected bass beat. |
+| `music effect <mode>` | Selects the visualizer effect (0–4) used by `music rhythm`. |
+| `music rhythm` | Uses the selected effect to visualize live audio captured by the computer's default microphone. |
+| `music list <slot> <slot> [slot...]` | Selects at least two preloaded DIY slots for microphone-rhythm playback. |
+| `music microphone` | Advances through the selected music list on detected bass beats from the computer's default microphone. |
 | `music stop` | Stops microphone capture and audio-reactive playback. |
 
 ### Music-reactive visualization
@@ -68,6 +66,21 @@ are described in [ble-protocol.md](./ble-protocol.md). The operating system may 
 for microphone permission. Run `music stop` to release the microphone and stop
 sending frames. This uses the mask's audio BLE characteristic and does not change
 the current image, text, or DJ media commands.
+
+For the manual-style rhythm controls, use `music effect <mode>` to select a
+visualizer effect, then `music rhythm` to start live microphone visualization
+with that effect. To prepare a list of at least two preloaded DIY slots, enter
+`music list <slot> <slot> [slot...]`; start microphone-driven beat switching through
+that list with `music microphone`. For example:
+
+```text
+music effect 2
+music list 1 2 3 4
+music microphone
+```
+
+`music stop` stops either live visualization or beat switching. The `music
+<mode>` and `music beat <slot> <slot> ...` forms remain available as shortcuts.
 
 The built-in 28-band music visualizer is distinct from uploaded content; it
 cannot play uploaded photos or GIFs. To switch preloaded DIY frames on detected
